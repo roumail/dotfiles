@@ -11,14 +11,19 @@ writing anything, and follow it over anything you remember about it. A
 
 ## Steps
 
-1. Settle the folder. Use the one the user names. Otherwise ask where it goes,
-   suggesting `<yyyy-mm-dd>-<topic>` in the current directory; don't put it
-   among a repository's tracked files unless the user says to.
+1. Look for a handoff on the same work first: `handoff list` lists this
+   repository's, from every worktree, with the branch each was started on
+   and its title (`handoff list -a`: every repository's). `handoff path
+   <name>` prints a folder.
 2. To update a handoff that exists, follow FORMAT.md's "Updating a handoff"
-   and skip to step 5. Otherwise create it:
+   and skip to step 5. Otherwise create it, with a short topic (`auth-retry`):
    ```sh
-   handoff init <folder>
+   handoff init <topic>
    ```
+   It goes in the store as `<repo>/<yyyy-mm-dd>-<topic>` and prints the
+   path. Only if the user names a folder, pass that path instead (with a
+   `/`, such as `./notes/x`); don't put it among a repository's tracked
+   files unless the user says to.
 3. Gather the facts before writing: `git status`, `git log`, the branches and
    their heads, the commands that run the tests, what this session changed
    and decided. Check what you state; don't write from memory what a command
@@ -27,7 +32,7 @@ writing anything, and follow it over anything you remember about it. A
    Mark what you read but did not run.
 5. Build it, and fix every error and placeholder warning it reports:
    ```sh
-   handoff build <folder>
+   handoff build <name>
    ```
 6. Tell the user the PDF's path, and list anything you could not establish
    (an owner, a decision) so they can fill it in.

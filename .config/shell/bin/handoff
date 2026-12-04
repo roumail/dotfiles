@@ -1,33 +1,164 @@
 #!/usr/bin/env bash
-# handoff: scaffold and render handoff folders. The format is defined by FORMAT.md and template/
-# in ~/.config/handoff ($HANDOFF_TEMPLATE_DIR), and every PDF carries it (see FORMAT.md).
-#
-#   handoff init  <folder>   create <folder> from template/
-#   handoff build [folder]   render <folder>/<folder-name>.pdf (default: current directory)
-#
-# Needs pandoc and xelatex (with the attachfile2 package); git is optional.
+# handoff: start, find, edit and render handoffs, folders of markdown rendered
+# to one PDF. The format and template: config/handoff in the dotfiles, linked
+# to ~/.config/handoff by install.sh. Needs pandoc and xelatex (with the
+# attachfile2 package) to build; git is optional.
 set -euo pipefail
 
-home="${HANDOFF_TEMPLATE_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/handoff}"
+HANDOFF_HOME="${HANDOFF_TEMPLATE_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/handoff}"
+STORE="${HANDOFF_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/handoffs}"
 
-die() { echo "handoff: $*" >&2; exit 1; }
+usage() {
+  cat <<'EOF'
+Usage: handoff <command> [args]
 
-init() {
-  local dest=${1:?usage: handoff init <folder>}
-  [ -e "$dest" ] && die "$dest already exists"
-  [ -d "$home/template" ] || die "no template in $home (run the dotfiles' install.sh)"
-  mkdir -p "$dest"
-  cp "$home"/template/*.md "$dest"/
-  echo "handoff: created $dest; replace every TODO(handoff), then run: handoff build $dest"
+  init <name>      New handoff in the store, <project>/<yyyy-mm-dd>-<name>,
+                   from the template; a <name> with a / is a path instead
+  list [-a]        This project's handoffs, newest first; -a: every project's
+  path [name]      Print a handoff's folder; no name: pick with fzf
+  edit [name]      Open a handoff's README.md in $EDITOR; no name: pick with fzf
+  build [name]     Render <folder>/<folder>.pdf; no name: the current directory
+  help             Show this help
+
+The store is $HANDOFF_DIR (default ~/.local/share/handoffs). <project> is the
+git repository's name, the same from every worktree and subdirectory of it,
+or misc outside one. A [name] is a folder, a store entry (<project>/<folder>),
+or one of this project's folders by name or topic: 2026-12-05-auth, or auth.
+EOF
 }
 
-build() {
+die() { printf 'handoff: %s\n' "$*" >&2; exit 1; }
+
+in_git() { git rev-parse --git-dir >/dev/null 2>&1; }
+
+# The repository's name: origin's, else the folder holding the git directory
+# (.git, or .bare for a bare repository with worktrees), shared by its worktrees.
+project() {
+  local url common
+  in_git || { echo misc; return; }
+  if url=$(git remote get-url origin 2>/dev/null); then
+    url=${url%/}; url=${url%.git}
+    echo "${url##*[/:]}"
+    return
+  fi
+  common=$(git rev-parse --path-format=absolute --git-common-dir)
+  case "${common##*/}" in
+    .git | .bare) common=${common%/*} ;;
+  esac
+  common=${common##*/}
+  echo "${common%.git}"
+}
+
+# Store entries, <project>/<folder>, newest first: this project's, or with -a every project's
+entries() {
+  local dir f
+  if [ "${1:-}" = -a ]; then
+    set -- "$STORE"/*/
+  else
+    set -- "$STORE/$(project)/"
+  fi
+  for dir in "$@"; do
+    [ -d "$dir" ] || continue
+    dir=${dir%/}
+    for f in "$dir"/*/; do
+      [ -d "$f" ] && f=${f%/} && echo "${dir##*/}/${f##*/}"
+    done | sort -r
+  done
+}
+
+# One line per entry: the entry, the branch it was started on, its title
+cmd_list() {
+  local all=
+  case "${1:-}" in
+    -a) all=-a ;;
+    '') ;;
+    *) die "usage: handoff list [-a]" ;;
+  esac
+  local entry branch title
+  entries $all | while IFS= read -r entry; do
+    branch=$(sed -n 's/^branch=//p' "$STORE/$entry/.handoff" 2>/dev/null || true)
+    title=$(grep -m1 '^# ' "$STORE/$entry/README.md" 2>/dev/null | sed 's/^# //' || true)
+    printf '%s\t%s\t%s\n' "$entry" "${branch:--}" "${title:--}"
+  done | if [ -t 1 ]; then column -t -s $'\t'; else cat; fi  # tab-separated when piped
+}
+
+# The folder a name means: a folder, a store entry, or one of this project's by folder or topic
+resolve() {
+  local name=$1 proj f matches=()
+  if [ -d "$name" ]; then (cd "$name" && pwd); return; fi
+  if [[ $name == */* ]]; then
+    [ -d "$STORE/$name" ] || die "no folder or handoff $name"
+    echo "$STORE/$name"
+    return
+  fi
+  proj=$(project)
+  [ -d "$STORE/$proj/$name" ] && { echo "$STORE/$proj/$name"; return; }
+  for f in "$STORE/$proj"/*-"$name"; do
+    [ -d "$f" ] && [[ ${f##*/} =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-"$name"$ ]] && matches+=("$f")
+  done
+  case "${#matches[@]}" in
+    1) echo "${matches[0]}" ;;
+    0) die "no handoff $name in $proj (handoff list -a shows every project's)" ;;
+    *) die "several handoffs $name in $proj; pass one: ${matches[*]##*/}" ;;
+  esac
+}
+
+# A name's folder, or one picked with fzf from this project's handoffs
+pick() {
+  if [ -n "${1:-}" ]; then resolve "$1"; return; fi
+  command -v fzf >/dev/null 2>&1 || die "no name given, and fzf not found to pick one"
+  local list line
+  list=$(cmd_list)
+  [ -n "$list" ] || die "no handoffs for $(project) (handoff list -a shows every project's)"
+  line=$(fzf --select-1 --exit-0 --delimiter='\t' --prompt 'handoff> ' \
+    --preview "bat --color=always --style=plain '$STORE'/{1}/README.md 2>/dev/null || cat '$STORE'/{1}/README.md" \
+    <<<"$list") || exit 0
+  echo "$STORE/${line%%$'\t'*}"
+}
+
+cmd_init() {
+  local name=${1:-} dest
+  [ -n "$name" ] || die "usage: handoff init <name>"
+  [ -d "$HANDOFF_HOME/template" ] || die "no template in $HANDOFF_HOME (run the dotfiles' install.sh)"
+  if [[ $name == */* ]]; then
+    dest=$name
+  else
+    [[ $name =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}- ]] || name="$(date +%F)-$name"
+    dest="$STORE/$(project)/$name"
+  fi
+  [ -e "$dest" ] && die "$dest already exists"
+  mkdir -p "$dest"
+  cp "$HANDOFF_HOME"/template/*.md "$dest"/
+  # Where it was started, for handoff list; not part of the PDF
+  {
+    echo "project=$(project)"
+    if in_git; then
+      echo "worktree=$(git rev-parse --show-toplevel)"
+      echo "branch=$(git branch --show-current)"
+      echo "dir=$(git rev-parse --show-prefix)"
+    fi
+    echo "created=$(date +%F)"
+  } >"$dest/.handoff"
+  echo "handoff: created $dest; replace every TODO(handoff), then run: handoff build $name"
+}
+
+cmd_path() { pick "${1:-}"; }
+
+cmd_edit() {
+  local dir
+  dir=$(pick "${1:-}")
+  [ -n "$dir" ] || exit 0
+  cd "$dir"
+  exec "${EDITOR:-vim}" README.md
+}
+
+cmd_build() {
   for tool in pandoc xelatex; do
     command -v "$tool" >/dev/null || die "$tool not found"
   done
 
   local dir
-  dir=$(cd "${1:-.}" && pwd)
+  dir=$(resolve "${1:-.}")
   cd "$dir"
   [ -f README.md ] || die "no README.md in $dir"
 
@@ -37,7 +168,7 @@ build() {
   trap 'rm -rf "$tmp"' EXIT
 
   # The folder's FORMAT.md overrides the default; the PDF carries whichever is used.
-  format="$home/FORMAT.md"
+  format="$HANDOFF_HOME/FORMAT.md"
   [ -f FORMAT.md ] && format="$dir/FORMAT.md"
   [ -f "$format" ] || die "no FORMAT.md"
 
@@ -122,8 +253,12 @@ build() {
   echo "handoff: wrote $dir/$out"
 }
 
-case "${1:-}" in
-  init) shift; init "$@" ;;
-  build) shift; build "$@" ;;
-  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+case "${1:-help}" in
+  init) shift; cmd_init "$@" ;;
+  list) shift; cmd_list "$@" ;;
+  path) shift; cmd_path "$@" ;;
+  edit) shift; cmd_edit "$@" ;;
+  build) shift; cmd_build "$@" ;;
+  help | -h | --help) usage ;;
+  *) usage >&2; exit 2 ;;
 esac

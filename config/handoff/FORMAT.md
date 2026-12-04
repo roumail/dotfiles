@@ -15,6 +15,8 @@ PDF by `handoff build`.
   <topic>.md         reference, one per subject (implementation, dependencies, branches, ...)
   history.md         rationale: rejected options, earlier attempts, known gaps
   FORMAT.md          optional: overrides this document for this handoff only
+  .handoff           written by handoff init: where it was started (project, worktree,
+                     branch, directory); not part of the PDF
 ```
 
 - `README.md` is the entry point and the only file that states the current plan.
@@ -90,7 +92,10 @@ commit on the title page and this document as the last chapter. The sources, inc
 document, are embedded in the PDF as file attachments (listed after the last chapter), so the PDF alone is enough to recreate
 the folder (`pdfdetach -saveall <file>.pdf`).
 
-`handoff init <folder>` creates a folder with a README and `history.md` from the template.
+`handoff init <topic>` creates `<yyyy-mm-dd>-<topic>` with a README and `history.md` from the
+template, in the store under the repository's name, so every worktree of a repository finds
+it: `handoff list` lists them, `handoff edit` opens one. The dotfiles' `config/handoff/README.md`
+says where the store is.
 
 ## Changing this format
 
