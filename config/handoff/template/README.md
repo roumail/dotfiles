@@ -1,7 +1,7 @@
 # TODO(handoff): what the work is, as a sentence a stranger understands
 
-> ## Goal
->
+## Goal
+
 > TODO(handoff): the outcome, not the steps.
 
 ## Status
