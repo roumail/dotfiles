@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# handoff: scaffold and render handoff folders. The format is defined by FORMAT.md and template/
+# next to this script, and every PDF carries it (see FORMAT.md).
+#
+#   handoff init  <folder>   create <folder> from template/
+#   handoff build [folder]   render <folder>/<folder-name>.pdf (default: current directory)
+#
+# Needs pandoc and xelatex (with the attachfile2 package); git is optional.
+set -euo pipefail
+
+self="${BASH_SOURCE[0]}"
+while [ -L "$self" ]; do
+  link=$(readlink "$self")
+  case "$link" in /*) self="$link" ;; *) self="$(dirname "$self")/$link" ;; esac
+done
+home=$(cd "$(dirname "$self")" && pwd)
+
+die() { echo "handoff: $*" >&2; exit 1; }
+
+init() {
+  local dest=${1:?usage: handoff init <folder>}
+  [ -e "$dest" ] && die "$dest already exists"
+  mkdir -p "$dest"
+  cp "$home"/template/*.md "$dest"/
+  echo "handoff: created $dest; replace every TODO(handoff), then run: handoff build $dest"
+}
+
+build() {
+  for tool in pandoc xelatex; do
+    command -v "$tool" >/dev/null || die "$tool not found"
+  done
+
+  local dir
+  dir=$(cd "${1:-.}" && pwd)
+  cd "$dir"
+  [ -f README.md ] || die "no README.md in $dir"
+
+  local out format
+  out="$(basename "$dir").pdf"
+  tmp=$(mktemp -d)  # global: the EXIT trap runs after this function returns
+  trap 'rm -rf "$tmp"' EXIT
+
+  # The folder's FORMAT.md overrides the default; the PDF carries whichever is used.
+  format="$home/FORMAT.md"
+  [ -f FORMAT.md ] && format="$dir/FORMAT.md"
+  [ -f "$format" ] || die "no FORMAT.md"
+
+  # Order: README first, then the files it links to in order of first link, then the rest.
+  local files=(README.md) f
+  in_files() { [[ " ${files[*]} " == *" $1 "* ]]; }
+  while IFS= read -r f; do
+    [ "$f" = README.md ] || [ "$f" = FORMAT.md ] && continue
+    [ -f "$f" ] || die "README links to missing file $f"
+    in_files "$f" || files+=("$f")
+  done < <(grep -oE '\]\(([A-Za-z0-9_.-]+\.md)[)#]' README.md | sed -E 's/^\]\(//; s/[)#]$//')
+  for f in *.md; do
+    [ "$f" = FORMAT.md ] && continue
+    in_files "$f" || files+=("$f")
+  done
+
+  cp "${files[@]}" "$tmp/"
+  cp "$format" "$tmp/FORMAT.md"
+
+  # Heading id of each file's first H1, computed by pandoc so it matches the ids it generates.
+  {
+    echo "local ids = {"
+    for f in "${files[@]}" FORMAT.md; do
+      local h1 id
+      h1=$(grep -m1 '^# ' "$tmp/$f" | sed 's/^# //')
+      [ -n "$h1" ] || die "$f has no H1"
+      id=$(printf '# %s\n' "$h1" | pandoc -f gfm -t html --wrap=none |
+        sed -nE 's/.*<h1 id="([^"]*)".*/\1/p')
+      printf '  ["%s"] = "%s",\n' "$f" "$id"
+    done
+    cat <<'LUA'
+}
+function Link(l)
+  local f, a = l.target:match("^([%w_.-]+%.md)(#?.*)$")
+  if f and ids[f] then l.target = (a ~= "" and a) or ("#" .. ids[f]) end
+  return l
+end
+LUA
+  } > "$tmp/filter.lua"
+
+  # Embed the sources in the PDF, listed after the last chapter.
+  echo '\usepackage{attachfile2}' > "$tmp/header.tex"
+  {
+    printf '\\bigskip\\noindent\\textbf{Sources embedded in this PDF:}\n\n\\noindent\n'
+    for f in "${files[@]}" FORMAT.md; do
+      printf '\\textattachfile[mimetype=text/markdown]{%s}{%s}\\quad\n' "$f" "${f//_/\\_}"
+    done
+  } > "$tmp/after.tex"
+
+  local title rev
+  title=$(grep -m1 '^# ' README.md | sed 's/^# //')
+  rev=$(git rev-parse --short HEAD 2>/dev/null || echo "no git")
+  git diff --quiet HEAD -- . 2>/dev/null || rev="$rev, uncommitted changes"
+
+  local args=(-f gfm --lua-filter="$tmp/filter.lua" --toc
+    -M title="$title" -M date="$(date +%F) ($rev)"
+    -V geometry:margin=2cm -V fontsize=10pt -V colorlinks=true)
+  local inputs=("${files[@]}" FORMAT.md)
+
+  # Run inside the staging copy so embedded files keep their plain names.
+  cd "$tmp"
+
+  # Every internal link must resolve.
+  pandoc "${inputs[@]}" "${args[@]}" -t html --wrap=none -o "$tmp/check.html"
+  local missing
+  missing=$(comm -23 \
+    <(grep -oE 'href="#[^"]+"' "$tmp/check.html" | sed -E 's/href="#//; s/"$//' | sort -u) \
+    <(grep -oE ' id="[^"]+"' "$tmp/check.html" | sed -E 's/ id="//; s/"$//' | sort -u))
+  if [ -n "$missing" ]; then
+    echo "handoff: links to headings that do not exist:" >&2
+    echo "$missing" | sed 's/^/  #/' >&2
+    exit 1
+  fi
+
+  grep -n 'TODO(handoff)' "${files[@]}" >&2 &&
+    echo "handoff: warning: placeholders left (TODO(handoff))" >&2 || true
+
+  pandoc "${inputs[@]}" "${args[@]}" -H "$tmp/header.tex" -A "$tmp/after.tex" \
+    --pdf-engine=xelatex -o "$dir/$out"
+  echo "handoff: wrote $dir/$out"
+}
+
+case "${1:-}" in
+  init) shift; init "$@" ;;
+  build) shift; build "$@" ;;
+  *) sed -n '2,8p' "$self" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac
