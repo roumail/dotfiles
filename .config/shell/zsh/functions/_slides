@@ -1,0 +1,11 @@
+#compdef slides
+# Subcommands from `slides help`; then the deck folder or .qmd file each takes.
+if (( CURRENT == 2 )); then
+  _help_subcommands slides
+  return
+fi
+(( CURRENT == 3 )) || return 1
+case $words[2] in
+  new) _directories ;;
+  edit | preview | render | pdf) _files -g '*.qmd' ;;
+esac
