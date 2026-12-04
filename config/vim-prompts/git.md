@@ -14,7 +14,7 @@
   that merge one.
 - No attribution in commits: no `Co-authored-by:` trailers, no "Generated
   with" lines, no mention of an AI or agent in commit messages.
-- Getting a branch onto main is my call too: use the finish-branch skill.
+- When I ask for a handoff of the work (for someone else, or for me to pick up later), use the handoff skill: the format is `~/.config/handoff/FORMAT.md`.
 - When you commit, stage only the files you changed for the task, by name: never `git add -A`, `git add .` or `git commit -a`. Check `git diff --cached` first, and unstage anything that isn't part of the change, such as local config or test-setup tweaks.
 - Commit work as a sequence, so I can move up and down it: one commit per logical step (tests with the code they cover). Only an extremely trivial change stays uncommitted.
 - Before you start, check `git status`:
