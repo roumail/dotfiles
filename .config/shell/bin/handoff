@@ -89,8 +89,12 @@ LUA
 
   local title rev
   title=$(grep -m1 '^# ' README.md | sed 's/^# //')
-  rev=$(git rev-parse --short HEAD 2>/dev/null || echo "no git")
-  git diff --quiet HEAD -- . 2>/dev/null || rev="$rev, uncommitted changes"
+  # Uncommitted: any source in the folder changed or not yet added (the PDF itself is not a source).
+  if rev=$(git rev-parse --short HEAD 2>/dev/null); then
+    [ -z "$(git status --porcelain -- '*.md')" ] || rev="$rev, uncommitted changes"
+  else
+    rev="no git"
+  fi
 
   local args=(-f gfm --lua-filter="$tmp/filter.lua" --toc
     -M title="$title" -M date="$(date +%F) ($rev)"
