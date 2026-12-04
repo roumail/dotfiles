@@ -1,0 +1,41 @@
+---
+name: handoff
+description: Write a handoff, a folder of markdown files rendered to one PDF with the handoff command, so someone with no context can take over a piece of work. Use when the user asks for a handoff, a handover, or to write up where some work stands for someone else to pick up. Not for a PR description or a commit message.
+---
+
+# Write a handoff
+
+The format is defined in `~/.config/handoff/FORMAT.md`: read it in full before
+writing anything, and follow it over anything you remember about it. A
+`FORMAT.md` in the handoff folder itself replaces it for that handoff.
+
+## Steps
+
+1. Settle the folder. Use the one the user names. Otherwise ask where it goes,
+   suggesting `<yyyy-mm-dd>-<topic>` in the current directory; don't put it
+   among a repository's tracked files unless the user says to.
+2. To update a handoff that exists, follow FORMAT.md's "Updating a handoff"
+   and skip to step 5. Otherwise create it:
+   ```sh
+   handoff init <folder>
+   ```
+3. Gather the facts before writing: `git status`, `git log`, the branches and
+   their heads, the commands that run the tests, what this session changed
+   and decided. Check what you state; don't write from memory what a command
+   can tell you.
+4. Replace every `TODO(handoff)`, and add topic files as FORMAT.md describes.
+   Mark what you read but did not run.
+5. Build it, and fix every error and placeholder warning it reports:
+   ```sh
+   handoff build <folder>
+   ```
+6. Tell the user the PDF's path, and list anything you could not establish
+   (an owner, a decision) so they can fill it in.
+
+## Conventions
+
+- Don't commit or push the handoff unless asked; the git rules apply as usual.
+- Don't edit `~/.config/handoff` to change the format: it is the dotfiles'
+  `config/handoff`. For one handoff, put a `FORMAT.md` in its folder.
+- `handoff` needs pandoc and xelatex. If either is missing, say so and stop;
+  don't render another way.
