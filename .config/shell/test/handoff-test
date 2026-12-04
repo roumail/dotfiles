@@ -1,10 +1,10 @@
 #!/bin/zsh
 # Tests bin/handoff with the dotfiles' format and template, in a throwaway directory.
-# Needs pandoc, xelatex (with attachfile2), pdftotext and pdfdetach (poppler).
+# Needs pandoc, xelatex (with attachfile2), pdftotext and pdfdetach (poppler), and qpdf.
 set -e
 handoff=${0:A:h:h}/bin/handoff
 export HANDOFF_TEMPLATE_DIR=${0:A:h:h:h:h}/config/handoff
-for tool in pandoc xelatex pdftotext pdfdetach; do
+for tool in pandoc xelatex pdftotext pdfdetach qpdf; do
   command -v $tool >/dev/null || { print -r -- "missing $tool"; exit 1; }
 done
 tmp=$(mktemp -d)
@@ -26,6 +26,12 @@ title_page() { pdftotext -l 1 "$1" - | grep -v '^$' | grep -v '^Contents' | head
 
 # The sources embedded in the PDF, in chapter order
 embedded() { pdfdetach -list "$1" | tail -n +2 | sed 's/^[0-9]*: //' }
+
+# Where the PDF's links between files go, in page order: <file>__<heading>, or <file> for its start
+links() {
+  qpdf --qdf --object-streams=disable "$1" - | LC_ALL=C grep -aoE '/D \([a-z0-9_-]+md(__[^)]*)?\)' |
+    sed -E 's/^\/D \(//; s/\)$//'
+}
 
 out=$("$handoff" 2>&1) && st=0 || st=$?
 check $st 2 "$out" $'handoff: scaffold and render handoff folders. The format is defined by FORMAT.md and template/\nin ~/.config/handoff ($HANDOFF_TEMPLATE_DIR), and every PDF carries it (see FORMAT.md).\n\n  handoff init  <folder>   create <folder> from template/\n  handoff build [folder]   render <folder>/<folder-name>.pdf (default: current directory)\n\nNeeds pandoc and xelatex (with the attachfile2 package); git is optional.'
@@ -49,7 +55,8 @@ mkdir detached
 check 0 0 "$(diff -r fresh detached)" $'Only in detached: FORMAT.md\nOnly in fresh: fresh.pdf'
 check 0 0 "$(diff $HANDOFF_TEMPLATE_DIR/FORMAT.md detached/FORMAT.md)" ''
 
-# A finished handoff: chapters follow the README's first links, then the rest
+# A finished handoff: chapters follow the README's first links, then the rest.
+# Headings repeat across files (Status, Options); each link goes to the one in the file it names.
 mkdir done
 cat >done/README.md <<'EOF'
 # Ship the thing
@@ -58,17 +65,22 @@ cat >done/README.md <<'EOF'
 
 Next: see [the setup](setup.md), then [history](history.md#options).
 
+## Options
+
+Ours.
+
 ## Contents
 
 | [setup.md](setup.md) | [history.md](history.md) | [appendix.md](appendix.md) |
 EOF
 print '# History\n\n## Options\n\nNone.' >done/history.md
-print '# Setup\n\nBack to [the status](README.md#status).' >done/setup.md
+print '# Setup\n\n## Status\n\nBack to [the status](README.md#status), or [this one](#status).' >done/setup.md
 print '# Appendix\n\nAlso [history](history.md).' >done/appendix.md
 
 out=$("$handoff" build done 2>&1) && st=0 || st=$?
 check $st 0 "$out" "handoff: wrote $tmp/done/done.pdf"
 check 0 0 "$(embedded done/done.pdf)" $'README.md\nsetup.md\nhistory.md\nappendix.md\nFORMAT.md'
+check 0 0 "$(links done/done.pdf)" $'setupmd\nhistorymd__options\nsetupmd\nhistorymd\nappendixmd\nreadmemd__status\nsetupmd__status\nhistorymd'
 
 # The commit is on the title page, and changes not committed are flagged, new files included
 git -C done init -q
@@ -96,7 +108,13 @@ check $st 1 "$out" 'handoff: README links to missing file gone.md'
 
 sed -i.bak 's/(gone.md)/(history.md#gone)/' done/README.md && rm done/README.md.bak
 out=$("$handoff" build done 2>&1) && st=0 || st=$?
-check $st 1 "$out" $'handoff: links to headings that do not exist:\n  #gone'
+check $st 1 "$out" $'handoff: links to headings that do not exist:\n  history.md#gone'
+
+# Any file's link to a file outside the handoff fails too
+sed -i.bak 's/(history.md#gone)/(history.md)/' done/README.md && rm done/README.md.bak
+print 'See [old notes](notes/old.md#plan).' >>done/appendix.md
+out=$("$handoff" build done 2>&1) && st=0 || st=$?
+check $st 1 "$out" $'handoff: links to files not in this handoff:\n  notes/old.md#plan'
 check 0 0 "$(LC_ALL=C ls done)" $'README.md\nappendix.md\nhistory.md\nsetup.md'
 
 print 'all passed'

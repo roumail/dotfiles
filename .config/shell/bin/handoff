@@ -57,26 +57,9 @@ build() {
   cp "${files[@]}" "$tmp/"
   cp "$format" "$tmp/FORMAT.md"
 
-  # Heading id of each file's first H1, computed by pandoc so it matches the ids it generates.
-  {
-    echo "local ids = {"
-    for f in "${files[@]}" FORMAT.md; do
-      local h1 id
-      h1=$(grep -m1 '^# ' "$tmp/$f" | sed 's/^# //')
-      [ -n "$h1" ] || die "$f has no H1"
-      id=$(printf '# %s\n' "$h1" | pandoc -f gfm -t html --wrap=none |
-        sed -nE 's/.*<h1 id="([^"]*)".*/\1/p')
-      printf '  ["%s"] = "%s",\n' "$f" "$id"
-    done
-    cat <<'LUA'
-}
-function Link(l)
-  local f, a = l.target:match("^([%w_.-]+%.md)(#?.*)$")
-  if f and ids[f] then l.target = (a ~= "" and a) or ("#" .. ids[f]) end
-  return l
-end
-LUA
-  } > "$tmp/filter.lua"
+  for f in "${files[@]}" FORMAT.md; do
+    grep -q '^# ' "$tmp/$f" || die "$f has no H1"
+  done
 
   # Embed the sources in the PDF, listed after the last chapter.
   echo '\usepackage{attachfile2}' > "$tmp/header.tex"
@@ -96,7 +79,10 @@ LUA
     rev="no git"
   fi
 
-  local args=(-f gfm --lua-filter="$tmp/filter.lua" --toc
+  # --file-scope: each file keeps its own heading ids, prefixed with its name
+  # (README.md#status becomes #readmemd__status), so headings repeated across files
+  # stay apart, and links between files are rewritten to match.
+  local args=(-f gfm --file-scope --toc
     -M title="$title" -M date="$(date +%F) ($rev)"
     -V geometry:margin=2cm -V fontsize=10pt -V colorlinks=true)
   local inputs=("${files[@]}" FORMAT.md)
@@ -106,13 +92,25 @@ LUA
 
   # Every internal link must resolve.
   pandoc "${inputs[@]}" "${args[@]}" -t html --wrap=none -o "$tmp/check.html"
-  local missing
+  local hrefs missing
+  hrefs=$(grep -oE 'href="[^"]+"' "$tmp/check.html" | sed -E 's/^href="//; s/"$//' | sort -u)
+  # A link to a file in the handoff became #<file>__<heading>; one still ending in .md is not in it.
+  missing=$(grep -E '^[^:#]+\.md(#|$)' <<<"$hrefs" || true)
+  if [ -n "$missing" ]; then
+    echo "handoff: links to files not in this handoff:" >&2
+    echo "$missing" | sed 's/^/  /' >&2
+    exit 1
+  fi
   missing=$(comm -23 \
-    <(grep -oE 'href="#[^"]+"' "$tmp/check.html" | sed -E 's/href="#//; s/"$//' | sort -u) \
+    <(sed -nE 's/^#//p' <<<"$hrefs") \
     <(grep -oE ' id="[^"]+"' "$tmp/check.html" | sed -E 's/ id="//; s/"$//' | sort -u))
   if [ -n "$missing" ]; then
+    # Back from pandoc's prefix (the file name, lowercased, letters, digits, - and _ only) to file#heading
+    for f in "${inputs[@]}"; do
+      missing=$(sed "s/^$(tr A-Z a-z <<<"$f" | tr -cd 'a-z0-9_-')__/$f#/" <<<"$missing")
+    done
     echo "handoff: links to headings that do not exist:" >&2
-    echo "$missing" | sed 's/^/  #/' >&2
+    echo "$missing" | sed 's/^/  /' >&2
     exit 1
   fi
 

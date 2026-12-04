@@ -22,8 +22,10 @@ PDF by `handoff build`.
   never say what the plan is.
 - `history.md` is rationale only. Nothing in it is the plan.
 - Every file starts with one H1. Files link to each other with relative links
-  (`[text](topic.md)`, `[text](topic.md#heading)`). The PDF turns them into internal links, and
-  the build fails on a link to a missing file or heading.
+  (`[text](topic.md)`, `[text](topic.md#heading)`, `[text](#heading)` within a file), with
+  heading anchors as GitHub makes them. Anchors belong to their file, so two files can both
+  have a `## Status`. The PDF turns these into internal links, and the build fails on a link
+  to a file outside the folder or to a heading that does not exist.
 - Chapter order in the PDF follows the order the README first links to each file. List every
   file in the README's Contents table.
 
