@@ -168,6 +168,8 @@ install_dotconfig_dirs() {
     mkdir -p "$skills_dir"
     link_tree "$DOT_CONFIG_SRC/agents/skills" "$skills_dir"
     link_tree "$DOT_CONFIG_SRC/agents/local/skills" "$skills_dir"
+    # skills removed from the dotfiles (finish-branch)
+    prune_dangling_links "$DOT_CONFIG_SRC/agents/skills" "$skills_dir"
   done
 
   install_agent_instructions
