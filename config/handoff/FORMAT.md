@@ -92,6 +92,6 @@ the folder (`pdfdetach -saveall <file>.pdf`).
 
 ## Changing this format
 
-Edit `FORMAT.md` (and `template/`) next to the `handoff` script to change the format for every
-new handoff. Put a `FORMAT.md` in a handoff folder to change it for that handoff only; the PDF
+Edit `FORMAT.md` (and `template/`) in the dotfiles' `config/handoff`, linked to
+`~/.config/handoff`, to change the format for every new handoff. Put a `FORMAT.md` in a handoff folder to change it for that handoff only; the PDF
 carries whichever one was used.
