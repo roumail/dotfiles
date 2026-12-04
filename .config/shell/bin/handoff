@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # handoff: scaffold and render handoff folders. The format is defined by FORMAT.md and template/
-# next to this script, and every PDF carries it (see FORMAT.md).
+# in ~/.config/handoff ($HANDOFF_TEMPLATE_DIR), and every PDF carries it (see FORMAT.md).
 #
 #   handoff init  <folder>   create <folder> from template/
 #   handoff build [folder]   render <folder>/<folder-name>.pdf (default: current directory)
@@ -8,18 +8,14 @@
 # Needs pandoc and xelatex (with the attachfile2 package); git is optional.
 set -euo pipefail
 
-self="${BASH_SOURCE[0]}"
-while [ -L "$self" ]; do
-  link=$(readlink "$self")
-  case "$link" in /*) self="$link" ;; *) self="$(dirname "$self")/$link" ;; esac
-done
-home=$(cd "$(dirname "$self")" && pwd)
+home="${HANDOFF_TEMPLATE_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/handoff}"
 
 die() { echo "handoff: $*" >&2; exit 1; }
 
 init() {
   local dest=${1:?usage: handoff init <folder>}
   [ -e "$dest" ] && die "$dest already exists"
+  [ -d "$home/template" ] || die "no template in $home (run the dotfiles' install.sh)"
   mkdir -p "$dest"
   cp "$home"/template/*.md "$dest"/
   echo "handoff: created $dest; replace every TODO(handoff), then run: handoff build $dest"
@@ -127,5 +123,5 @@ LUA
 case "${1:-}" in
   init) shift; init "$@" ;;
   build) shift; build "$@" ;;
-  *) sed -n '2,8p' "$self" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

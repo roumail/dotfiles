@@ -129,9 +129,9 @@ install_dotconfig_dirs() {
   command -v quarto >/dev/null 2>&1 ||
     echo "  ⚠ quarto not found: brew install --cask quarto (slides needs it)"
 
-  # handoff: scaffold/render handoff folders; the script finds FORMAT.md and template/ through its symlink
-  mkdir -p "$HOME/.local/bin"
-  link_file "$DOT_CONFIG_SRC/handoff/handoff" "$HOME/.local/bin/handoff"
+  # handoff: FORMAT.md and the template `handoff init` copies (config/handoff/FORMAT.md)
+  mkdir -p "$DOT_CONFIG_DST/handoff"
+  link_tree "$DOT_CONFIG_SRC/handoff" "$DOT_CONFIG_DST/handoff"
   command -v pandoc >/dev/null 2>&1 && command -v xelatex >/dev/null 2>&1 ||
     echo "  ⚠ pandoc/xelatex not found: brew install pandoc && brew install --cask basictex (handoff build needs them, plus: sudo tlmgr install attachfile2)"
 
