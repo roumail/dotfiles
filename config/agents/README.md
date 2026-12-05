@@ -86,6 +86,7 @@ machines that name the directory as `vim-prompts.task-rules`:
 | File | Rules | Applied by |
 | --- | --- | --- |
 | `git.md` | Pushing, PRs, attribution, landing a branch | `~/.gitconfig` (the dotfiles'), for every repo |
+| `shell.md` | Commands that run on macOS and Linux alike: BSD and GNU sed, grep, date | as above |
 | `task-rules/comments.md` | When a comment earns its place | `~/.gitconfig.local`, on each machine that wants it; a persona names it (`/draft`, `/review`, `/tests`, `/migrations`) |
 | `task-rules/testing.md` | How tests are written, in any language | as above |
 | `task-rules/running-tests.md` | The policy for running tests anywhere | as above |
