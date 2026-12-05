@@ -1,5 +1,7 @@
 # Completion system: without compinit zsh falls back to its built-in
 # completion, which offers plain files for every command (even cd)
+# Our own completion functions (_slides, _handoff), before compinit reads fpath
+fpath=("$BASE/zsh/functions" $fpath)
 autoload -Uz compinit && compinit
 
 # Completion UX (inputrc equivalents)

@@ -13,7 +13,8 @@ self-contained `.html` per deck, to present, mail or attach.
   tabs, fragments, tables, speaker notes), to copy from. `slides new` never
   copies it; open `~/.config/slides/reference.qmd`.
 - `slides` (`.config/shell/bin/slides`): `new <dir>`, `edit`, `preview`,
-  `render`, `pdf`. `slides help` says more.
+  `render`, `pdf`. `slides help` says more; zsh completes the commands with
+  their help (`.config/shell/zsh/functions/_slides`).
 - Vim: [vimoured/quarto-slides](https://github.com/vimoured/quarto-slides),
   bound in `vim-rc/after/ftplugin/quarto.vim`: `_p` toggles the live preview,
   which runs in the background (each `:w` reloads the browser; `:SlidesLog`

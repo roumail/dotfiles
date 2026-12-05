@@ -10,6 +10,7 @@ done
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
+export HANDOFF_DIR=$tmp/store
 today=$(date +%F)
 
 check() {
@@ -33,15 +34,21 @@ links() {
     sed -E 's/^\/D \(//; s/\)$//'
 }
 
+# No command, or help, prints the help; an unknown command prints it as an error
+help=$("$handoff" help)
+check 0 0 "$(print -r -- $help | head -1)" 'Usage: handoff <command> [args]'
 out=$("$handoff" 2>&1) && st=0 || st=$?
-check $st 2 "$out" $'handoff: scaffold and render handoff folders. The format is defined by FORMAT.md and template/\nin ~/.config/handoff ($HANDOFF_TEMPLATE_DIR), and every PDF carries it (see FORMAT.md).\n\n  handoff init  <folder>   create <folder> from template/\n  handoff build [folder]   render <folder>/<folder-name>.pdf (default: current directory)\n\nNeeds pandoc and xelatex (with the attachfile2 package); git is optional.'
+check $st 0 "$out" "$help"
+out=$("$handoff" bogus 2>&1) && st=0 || st=$?
+check $st 2 "$out" "$help"
 
-out=$("$handoff" init fresh 2>&1) && st=0 || st=$?
-check $st 0 "$out" 'handoff: created fresh; replace every TODO(handoff), then run: handoff build fresh'
-check 0 0 "$(LC_ALL=C ls fresh)" $'README.md\nhistory.md'
+# A name with a / is a path
+out=$("$handoff" init ./fresh 2>&1) && st=0 || st=$?
+check $st 0 "$out" 'handoff: created ./fresh; replace every TODO(handoff), then run: handoff build ./fresh'
+check 0 0 "$(LC_ALL=C ls -A fresh)" $'.handoff\nREADME.md\nhistory.md'
 
-out=$("$handoff" init fresh 2>&1) && st=0 || st=$?
-check $st 1 "$out" 'handoff: fresh already exists'
+out=$("$handoff" init ./fresh 2>&1) && st=0 || st=$?
+check $st 1 "$out" 'handoff: ./fresh already exists'
 
 # A new handoff builds as it is, warning about its placeholders
 out=$("$handoff" build fresh 2>&1) && st=0 || st=$?
@@ -52,7 +59,7 @@ check 0 0 "$(embedded fresh/fresh.pdf)" $'README.md\nhistory.md\nFORMAT.md'
 # The PDF alone recreates the folder
 mkdir detached
 (cd detached && pdfdetach -saveall ../fresh/fresh.pdf)
-check 0 0 "$(diff -r fresh detached)" $'Only in detached: FORMAT.md\nOnly in fresh: fresh.pdf'
+check 0 0 "$(diff -r fresh detached)" $'Only in fresh: .handoff\nOnly in detached: FORMAT.md\nOnly in fresh: fresh.pdf'
 check 0 0 "$(diff $HANDOFF_TEMPLATE_DIR/FORMAT.md detached/FORMAT.md)" ''
 
 # A finished handoff: chapters follow the README's first links, then the rest.
@@ -116,5 +123,46 @@ print 'See [old notes](notes/old.md#plan).' >>done/appendix.md
 out=$("$handoff" build done 2>&1) && st=0 || st=$?
 check $st 1 "$out" $'handoff: links to files not in this handoff:\n  notes/old.md#plan'
 check 0 0 "$(LC_ALL=C ls done)" $'README.md\nappendix.md\nhistory.md\nsetup.md'
+
+# The store: a handoff started anywhere in a repository, in any of its worktrees,
+# is under the repository's name, and every worktree finds it
+g() { git -c user.name=t -c user.email=t@t "$@" }
+git init -q -b main repo
+g -C repo commit -q --allow-empty -m x
+g -C repo worktree add -q -b feat ../repo-feat
+mkdir -p repo-feat/sub
+out=$(cd repo-feat/sub && "$handoff" init auth 2>&1) && st=0 || st=$?
+check $st 0 "$out" "handoff: created $tmp/store/repo/$today-auth; replace every TODO(handoff), then run: handoff build $today-auth"
+check 0 0 "$(<store/repo/$today-auth/.handoff)" $'project=repo\nworktree='"${tmp:A}"$'/repo-feat\nbranch=feat\ndir=sub/\ncreated='"$today"
+(cd repo && "$handoff" init "2026-01-02-old" >/dev/null)
+
+# Newest first, with the branch each was started on and its title
+title='TODO(handoff): what the work is, as a sentence a stranger understands'
+out=$(cd repo && "$handoff" list 2>&1) && st=0 || st=$?
+check $st 0 "$out" "repo/$today-auth"$'\tfeat\t'"$title"$'\nrepo/2026-01-02-old\tmain\t'"$title"
+
+# A name is a folder, a topic, or a store entry from anywhere
+# edit opens the README in the handoff's folder; this editor prints what it was given
+print '#!/bin/sh\necho "$PWD/$1"' >ed && chmod +x ed
+export EDITOR=$tmp/ed
+check 0 0 "$(cd repo && "$handoff" edit auth)" "$tmp/store/repo/$today-auth/README.md"
+check 0 0 "$(cd repo-feat && "$handoff" edit 2026-01-02-old)" "$tmp/store/repo/2026-01-02-old/README.md"
+check 0 0 "$("$handoff" edit repo/2026-01-02-old)" "$tmp/store/repo/2026-01-02-old/README.md"
+out=$(cd repo && "$handoff" edit nope 2>&1) && st=0 || st=$?
+check $st 1 "$out" "handoff: no handoff nope in repo (handoff list -a shows every project's)"
+
+# Outside a repository: misc; -a lists every project's
+"$handoff" init loose >/dev/null
+check 0 0 "$("$handoff" list | cut -f1)" "misc/$today-loose"
+check 0 0 "$("$handoff" list -a | cut -f1)" "misc/$today-loose"$'\n'"repo/$today-auth"$'\nrepo/2026-01-02-old'
+
+# build takes a name too
+out=$(cd repo-feat && "$handoff" build 2026-01-02-old 2>/dev/null) && st=0 || st=$?
+check $st 0 "$out" "handoff: wrote $tmp/store/repo/2026-01-02-old/2026-01-02-old.pdf"
+
+# The project is origin's name when there is one
+g -C repo remote add origin git@github.com:someone/thing.git
+(cd repo && "$handoff" init x >/dev/null)
+check 0 0 "$(ls store/thing)" "$today-x"
 
 print 'all passed'
