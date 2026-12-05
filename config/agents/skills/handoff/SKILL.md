@@ -13,8 +13,8 @@ writing anything, and follow it over anything you remember about it. A
 
 1. Look for a handoff on the same work first: `handoff list` lists this
    repository's, from every worktree, with the branch each was started on
-   and its title (`handoff list -a`: every repository's). `handoff path
-   <name>` prints a folder.
+   and its title (`handoff list -a`: every repository's). An entry `<repo>/<folder>` is
+   the folder `${HANDOFF_DIR:-~/.local/share/handoffs}/<repo>/<folder>`.
 2. To update a handoff that exists, follow FORMAT.md's "Updating a handoff"
    and skip to step 5. Otherwise create it, with a short topic (`auth-retry`):
    ```sh

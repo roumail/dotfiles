@@ -11,7 +11,7 @@ fi
 case $words[2] in
   list) _values option '-a[every project'"'"'s handoffs]' ;;
   init) _message 'topic, or a path with a /' ;;
-  path | edit | build)
+  edit | build)
     for line in "${(@f)$(command handoff list 2>/dev/null)}"; do
       [[ -n $line ]] && entries+=("${${line%%$'\t'*}#*/}:${line##*$'\t'}")
     done

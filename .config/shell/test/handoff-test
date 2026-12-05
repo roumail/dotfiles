@@ -142,10 +142,13 @@ out=$(cd repo && "$handoff" list 2>&1) && st=0 || st=$?
 check $st 0 "$out" "repo/$today-auth"$'\tfeat\t'"$title"$'\nrepo/2026-01-02-old\tmain\t'"$title"
 
 # A name is a folder, a topic, or a store entry from anywhere
-check 0 0 "$(cd repo && "$handoff" path auth)" "$tmp/store/repo/$today-auth"
-check 0 0 "$(cd repo-feat && "$handoff" path 2026-01-02-old)" "$tmp/store/repo/2026-01-02-old"
-check 0 0 "$("$handoff" path repo/2026-01-02-old)" "$tmp/store/repo/2026-01-02-old"
-out=$(cd repo && "$handoff" path nope 2>&1) && st=0 || st=$?
+# edit opens the README in the handoff's folder; this editor prints what it was given
+print '#!/bin/sh\necho "$PWD/$1"' >ed && chmod +x ed
+export EDITOR=$tmp/ed
+check 0 0 "$(cd repo && "$handoff" edit auth)" "$tmp/store/repo/$today-auth/README.md"
+check 0 0 "$(cd repo-feat && "$handoff" edit 2026-01-02-old)" "$tmp/store/repo/2026-01-02-old/README.md"
+check 0 0 "$("$handoff" edit repo/2026-01-02-old)" "$tmp/store/repo/2026-01-02-old/README.md"
+out=$(cd repo && "$handoff" edit nope 2>&1) && st=0 || st=$?
 check $st 1 "$out" "handoff: no handoff nope in repo (handoff list -a shows every project's)"
 
 # Outside a repository: misc; -a lists every project's
