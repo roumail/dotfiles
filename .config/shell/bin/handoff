@@ -15,8 +15,8 @@ Usage: handoff <command> [args]
   init <name>      New handoff in the store, <project>/<yyyy-mm-dd>-<name>,
                    from the template; a <name> with a / is a path instead
   list [-a]        This project's handoffs, newest first; -a: every project's
-  path [name]      Print a handoff's folder; no name: pick with fzf
-  edit [name]      Open a handoff's README.md in $EDITOR; no name: pick with fzf
+  edit [name]      Open a handoff's README.md in $EDITOR, in its folder;
+                   no name: pick with fzf
   build [name]     Render <folder>/<folder>.pdf; no name: the current directory
   help             Show this help
 
@@ -142,8 +142,6 @@ cmd_init() {
   echo "handoff: created $dest; replace every TODO(handoff), then run: handoff build $name"
 }
 
-cmd_path() { pick "${1:-}"; }
-
 cmd_edit() {
   local dir
   dir=$(pick "${1:-}")
@@ -256,7 +254,6 @@ cmd_build() {
 case "${1:-help}" in
   init) shift; cmd_init "$@" ;;
   list) shift; cmd_list "$@" ;;
-  path) shift; cmd_path "$@" ;;
   edit) shift; cmd_edit "$@" ;;
   build) shift; cmd_build "$@" ;;
   help | -h | --help) usage ;;
