@@ -129,7 +129,7 @@ install_dotconfig_dirs() {
   command -v quarto >/dev/null 2>&1 ||
     echo "  ⚠ quarto not found: brew install --cask quarto (slides needs it)"
 
-  # handoff: FORMAT.md and the template `handoff init` copies (config/handoff/FORMAT.md)
+  # handoff: FORMAT.md and the template `handoff init` copies (config/handoff/README.md)
   mkdir -p "$DOT_CONFIG_DST/handoff"
   link_tree "$DOT_CONFIG_SRC/handoff" "$DOT_CONFIG_DST/handoff"
   command -v pandoc >/dev/null 2>&1 && command -v xelatex >/dev/null 2>&1 ||

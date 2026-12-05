@@ -1,0 +1,10 @@
+#autoload
+# Completes the subcommands of $1 with their descriptions, read from `$1 help`:
+# each line "  <name> [args]   <description>" (two spaces or more before it).
+local cmd=$1 line
+local -a subs
+for line in "${(@f)$(command $cmd help 2>/dev/null)}"; do
+  [[ $line =~ '^  ([a-z][a-z-]*)[^ ]*( [^ ]+)*  +(.+)$' ]] || continue
+  subs+=("$match[1]:$match[3]")
+done
+_describe -t commands "$cmd command" subs
