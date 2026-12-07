@@ -44,6 +44,12 @@ dj() {
     return 0
 }
 
+# djh [duration [label]] -> dj "here": today's journal in ./journal/YYYY-MM-DD.md
+# of the current directory instead of $NOTE_DIR
+djh() {
+    NOTE_DIR="$PWD" dj "$@"
+}
+
 if command -v aider >/dev/null 2>&1; then
     alias ad='aider --chat-mode ask'
     alias AD='aider --chat-mode architect'
