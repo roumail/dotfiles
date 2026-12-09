@@ -175,6 +175,12 @@ xmap <leader>cc <Plug>(fugitive-extras-comment)
 " ... in an editor split instead; picks up what <Esc> left at the prompt
 nmap <leader>cd <Plug>(fugitive-extras-comment-draft)
 xmap <leader>cd <Plug>(fugitive-extras-comment-draft)
+" review-marks: the next / previous TODO(review[:topic]) comment in the
+" buffer, one above the line, the repository's in the quickfix list
+nmap ]r <Plug>(review-marks-next)
+nmap [r <Plug>(review-marks-prev)
+nmap <leader>cm <Plug>(review-marks-add)
+nmap <leader>cM <Plug>(review-marks-list)
 " gh-extras: the same keys reply to the thread under the cursor in a :Thread /
 " :Threads list (:Reply / :ReplyDraft)
 augroup gh_extras_reply_keys
