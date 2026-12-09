@@ -1,6 +1,7 @@
 #compdef handoff
 # Subcommands from `handoff help`; then this project's handoffs from
-# `handoff list`, with their titles, or folders.
+# `handoff list`, with their titles; folders only once the word is a path
+# (has a /, or starts with . or ~), so the handoffs aren't lost among them.
 local -a entries
 local line
 if (( CURRENT == 2 )); then
@@ -15,7 +16,10 @@ case $words[2] in
     for line in "${(@f)$(command handoff list 2>/dev/null)}"; do
       [[ -n $line ]] && entries+=("${${line%%$'\t'*}#*/}:${line##*$'\t'}")
     done
-    _describe -t handoffs handoff entries
-    _directories
+    if [[ $PREFIX == */* || $PREFIX == [.~]* ]]; then
+      _directories
+    else
+      _describe -t handoffs handoff entries
+    fi
     ;;
 esac
