@@ -33,8 +33,9 @@ or one of this project's folders by name or topic: 2026-12-05-auth, or auth.
 scope adds the paths, relative to the repository, and the note to the handoff's
 .scope, which the handoff skill reads to refresh the handoff against the code.
 With no -t it picks the handoff with fzf (ALT-P: every project's); a handoff
-from another project is copied into this one, and the original archived. With
-no paths it picks them with fzf, then asks for the note.
+from another project is copied into this one, and the original stays as it is,
+for other repositories to use. With no paths it picks them with fzf, then asks
+for the note.
 EOF
 }
 
@@ -355,12 +356,7 @@ cmd_scope() {
     rm -f "$dest/.scope" "$dest/${dir##*/}.pdf"  # the original's, for its own code
     started "$dest"
     echo "from=$(entry "$dir")" >>"$dest/.handoff"
-    if [[ $dir == "$STORE"/* ]] && [ -z "$(archived "$dir")" ]; then
-      echo "archived=$(date +%F): refreshed as $(entry "$dest")" >>"$dir/.handoff"
-      echo "handoff: copied $(entry "$dir") to $(entry "$dest"), and archived $(entry "$dir")" >&2
-    else
-      echo "handoff: copied $(entry "$dir") to $(entry "$dest")" >&2
-    fi
+    echo "handoff: copied $(entry "$dir") to $(entry "$dest")" >&2
   fi
 
   {
@@ -442,6 +438,22 @@ cmd_build() {
     grep -q '^# ' "$tmp/$f" || die "$f has no H1"
   done
 
+  # A link to a whole file (#<file>, from --file-scope) goes to its title, the
+  # file's first heading: pandoc 3.2 and later give a file's start no target.
+  cat >"$tmp/link-to-title.lua" <<'LUA'
+local first = {}
+function Header(h)
+  local file = h.identifier:match('^(.-)__')
+  if file and not first[file] then first[file] = h.identifier end
+end
+function Link(l)
+  local id = l.target:match('^#(.+)$')
+  if id and not id:find('__', 1, true) and first[id] then l.target = '#' .. first[id] end
+  return l
+end
+return {{Header = Header}, {Link = Link}}
+LUA
+
   # Embed the sources in the PDF, listed after the last chapter.
   echo '\usepackage{attachfile2}' > "$tmp/header.tex"
   {
@@ -463,7 +475,7 @@ cmd_build() {
   # --file-scope: each file keeps its own heading ids, prefixed with its name
   # (README.md#status becomes #readmemd__status), so headings repeated across files
   # stay apart, and links between files are rewritten to match.
-  local args=(-f gfm --file-scope --toc
+  local args=(-f gfm --file-scope --toc --lua-filter link-to-title.lua
     -M title="$title" -M date="$(date +%F) ($rev)"
     -V geometry:margin=2cm -V fontsize=10pt -V colorlinks=true)
   local inputs=("${files[@]}" FORMAT.md)

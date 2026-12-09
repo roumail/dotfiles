@@ -81,8 +81,8 @@ touches anything, then adds a dated block to the handoff's `.scope`: the note,
 and the paths relative to the repository. `.scope` stays out of the PDF. With
 no `-t` it picks the handoff (ALT-P: every project's), and with no paths it
 picks them, then asks for the note. Picking another project's handoff copies it
-into this one as `<today>-<topic>` and archives the original ("refreshed as
-..."), so what's left to refresh is what is still active there. Then ask the
+into this one as `<today>-<topic>`; the original stays as it is, so one source
+can serve several repositories. Archiving it is yours to decide. Then ask the
 agent to refresh it: the `handoff` skill reads `.scope`.
 
 A name with a `/` is a path: `handoff init ./notes/x` makes the folder there,

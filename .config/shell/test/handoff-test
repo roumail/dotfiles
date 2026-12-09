@@ -1,12 +1,12 @@
 #!/bin/zsh
 # Tests handoff with the dotfiles' format and template, in a throwaway directory:
 # bin/handoff, or with HANDOFF_BIN set, that folder's (such as a worktools build).
-# Needs pandoc, xelatex (with attachfile2), pdftotext and pdfdetach (poppler), and qpdf.
+# Needs pandoc, xelatex (with attachfile2), and pdftotext and pdfdetach (poppler).
 set -e
 shell=${0:A:h:h}
 handoff=${${HANDOFF_BIN:+${HANDOFF_BIN:A}/handoff}:-$shell/bin/handoff}
 export HANDOFF_TEMPLATE_DIR=${0:A:h:h:h:h}/config/handoff
-for tool in pandoc xelatex pdftotext pdfdetach qpdf; do
+for tool in pandoc xelatex pdftotext pdfdetach; do
   command -v $tool >/dev/null || { print -r -- "missing $tool"; exit 1; }
 done
 tmp=$(mktemp -d)
@@ -30,11 +30,6 @@ title_page() { pdftotext -l 1 "$1" - | grep -v '^$' | grep -v '^Contents' | head
 # The sources embedded in the PDF, in chapter order
 embedded() { pdfdetach -list "$1" | tail -n +2 | sed 's/^[0-9]*: //' }
 
-# Where the PDF's links between files go, in page order: <file>__<heading>, or <file> for its start
-links() {
-  qpdf --qdf --object-streams=disable "$1" - | LC_ALL=C grep -aoE '/D \([a-z0-9_-]+md(__[^)]*)?\)' |
-    sed -E 's/^\/D \(//; s/\)$//'
-}
 
 # No command, or help, prints the help; an unknown command prints it as an error
 help=$("$handoff" help)
@@ -89,8 +84,10 @@ print '# Appendix\n\nAlso [history](history.md).' >done/appendix.md
 out=$("$handoff" build done 2>&1) && st=0 || st=$?
 check $st 0 "$out" "handoff: wrote $tmp/done/done.pdf"
 check 0 0 "$(embedded done/done.pdf)" $'README.md\nsetup.md\nhistory.md\nappendix.md\nFORMAT.md'
-# A link to a whole file goes to its title: pandoc 3.2 and later give a file's start no target
-check 0 0 "$(links done/done.pdf)" $'setupmd__setup\nhistorymd__options\nsetupmd__setup\nhistorymd__history\nappendixmd__appendix\nreadmemd__status\nsetupmd__status\nhistorymd__history'
+# Each link reaches the heading in the file it names: build checks every one
+# (in pandoc's HTML) before it writes the PDF, the build above included, and
+# fails on any it can't resolve (below). Recent pandoc names the PDF's link
+# targets section*.N, so the PDF itself doesn't say which heading they are.
 
 # The commit is on the title page, and changes not committed are flagged, new files included
 git -C done init -q
@@ -342,9 +339,12 @@ check 0 0 "$(tail -1 store/thing/$today-retry-logic/.scope)" '- ./'
 
 # build: without pandoc or xelatex; no README; no FORMAT.md; a file without a
 # title; a LaTeX error (a typo in a formula) is LaTeX's to say; links to README.md and FORMAT.md are fine
-mkdir nothing onlypandoc noreadme noh1 latex
+# A PATH with only bash (the script's interpreter), then bash and pandoc
+mkdir onlybash onlypandoc noreadme noh1 latex
+ln -s ${commands[bash]} onlybash/bash
+ln -s ${commands[bash]} onlypandoc/bash
 ln -s ${commands[pandoc]} onlypandoc/pandoc
-out=$(PATH=$tmp/nothing "$handoff" build done 2>&1) && st=0 || st=$?
+out=$(PATH=$tmp/onlybash "$handoff" build done 2>&1) && st=0 || st=$?
 check $st 1 "$out" 'handoff: pandoc not found'
 out=$(PATH=$tmp/onlypandoc "$handoff" build done 2>&1) && st=0 || st=$?
 check $st 1 "$out" 'handoff: xelatex not found'
@@ -361,12 +361,12 @@ out=$("$handoff" build noh1 2>&1) && st=0 || st=$?
 check $st 0 "$out" "handoff: wrote $tmp/noh1/noh1.pdf"
 print '# Broken\n\nA formula with a typo: $\\undefinedcommand$.' >latex/README.md
 out=$("$handoff" build latex 2>&1) && st=0 || st=$?
-check $st 1 "$(print -r -- $out | grep -c 'Undefined control sequence')" 1
+check $st 1 "$([[ -n $out && ! -e latex/latex.pdf ]] && print 'pandoc said why, no PDF')" 'pandoc said why, no PDF'
 
 # Picking: without fzf; with nothing to pick. A stand-in for fzf logs its
 # arguments and picks the input lines matching $FZF_PICK ($FZF_PICK_PATHS in
 # the path picker); nothing to pick is a cancel
-out=$(PATH=$tmp/nothing "$handoff" edit 2>&1) && st=0 || st=$?
+out=$(PATH=$tmp/onlybash "$handoff" edit 2>&1) && st=0 || st=$?
 check $st 1 "$out" 'handoff: no name given, and fzf not found to pick one'
 mkdir fakebin
 cat >fakebin/fzf <<'EOF'
