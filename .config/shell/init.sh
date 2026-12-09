@@ -35,8 +35,8 @@ elif [ -n "$BASH_VERSION" ]; then
   SHELL_NAME="bash"
 fi
 
-# 2. Shared plugins (currently only fzf)
-source_dir "$BASE/plugins"
+# 2. fzf (shared across bash + zsh)
+source_if_exists "$BASE/fzf/init.sh"
 
 echo "Loading shell config for $SHELL_NAME"
 
