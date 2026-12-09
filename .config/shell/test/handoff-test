@@ -151,6 +151,16 @@ check 0 0 "$("$handoff" edit repo/2026-01-02-old)" "$tmp/store/repo/2026-01-02-o
 out=$(cd repo && "$handoff" edit nope 2>&1) && st=0 || st=$?
 check $st 1 "$out" "handoff: no handoff nope in repo (handoff list -a shows every project's)"
 
+# Completion offers this project's handoffs, not the folders around them;
+# folders once the word is a path
+comp() { (cd $1 && PATH=${handoff:h}:$PATH bash -c 'source "$0"; COMP_WORDS=(handoff "$1" "$2"); COMP_CWORD=2
+  _help_subcommands handoff; printf "%s\n" "${COMPREPLY[@]}"' $completion $2 "$3" | sort) }
+completion=${handoff:h:h}/bash/completion.sh
+mkdir -p repo/somedir
+check 0 0 "$(comp repo edit '')" "2026-01-02-old"$'
+'"$today-auth"
+check 0 0 "$(comp repo build ./so)" "./somedir"
+
 # Outside a repository: misc; -a lists every project's
 "$handoff" init loose >/dev/null
 check 0 0 "$("$handoff" list | cut -f1)" "misc/$today-loose"

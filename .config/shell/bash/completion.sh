@@ -11,9 +11,11 @@ _help_subcommands() {
     COMPREPLY=($(compgen -W "$("$1" help 2>/dev/null | sed -nE 's/^  ([a-z][a-z-]*).*/\1/p')" -- "$cur"))
   elif [ "$1" = handoff ] && [ "$COMP_CWORD" -eq 2 ]; then
     case ${COMP_WORDS[1]} in
-      edit | build)
-        COMPREPLY=($(compgen -W "$(handoff list 2>/dev/null | cut -f1 | sed 's|^[^/]*/||')" -- "$cur")
-          $(compgen -d -- "$cur")) ;;
+      edit | build)  # folders only once the word is a path
+        case $cur in
+          */* | .* | '~'*) COMPREPLY=($(compgen -d -- "$cur")) ;;
+          *) COMPREPLY=($(compgen -W "$(handoff list 2>/dev/null | cut -f1 | sed 's|^[^/]*/||')" -- "$cur")) ;;
+        esac ;;
     esac
   else
     COMPREPLY=($(compgen -f -- "$cur"))
