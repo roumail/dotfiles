@@ -14,7 +14,6 @@ DOT_CONFIG_SRC="$DOTFILES_DIR/config"
 DOT_CONFIG_DST="$HOME/.config"
 SHELL_CONFIG_DEST="$DOT_CONFIG_DST/shell"
 USER_SHELL=$(basename "$SHELL")
-EVERYTHING_FZF_DIR="$HOME/.local/share/everything.fzf"
 
 # Links point at the working tree and copies are taken from it, so what is
 # installed is what is committed; --dirty installs uncommitted changes too
@@ -295,20 +294,6 @@ if [ ! -f "$HOME/.vim/autoload/plug.vim" ]; then
 fi
 link_tree "$VIM_CONFIG_SRC" "$HOME/.vim"
 link_file "$VIM_CONFIG_SRC/.vimrc" "$HOME/.vimrc"
-
-# Add fzf helpers
-echo ""
-echo "Setting up everything.fzf..."
-git_sync https://github.com/roumail/everything.fzf "$EVERYTHING_FZF_DIR"
-
-mkdir -p "$HOME/.local/bin"
-for tool in docker.fzf pr.fzf rg.fzf; do
-  if [ -f "$EVERYTHING_FZF_DIR/$tool" ]; then
-    link_file "$EVERYTHING_FZF_DIR/$tool" "$HOME/.local/bin/$tool"
-  else
-    echo "  ⚠ Not found in everything.fzf: $tool"
-  fi
-done
 
 echo ""
 echo "Setting up tmux..."
