@@ -252,4 +252,113 @@ check $st 0 "$out" "skip origin/main: not a local branch"
 run bash $fzf_git --pair wt rm $tmp/picked
 check $st 0 "$out" "Deleted branch picked and worktree $tmp/picked"
 
+## Usage, a path that is no worktree, and outside a repository
+run git pair
+check $st 1 "$out" "usage: git pair <wt|br> <archive|unarchive|rm> ... | list <view>-<branches|worktrees> | keys <wt|br> <archive|rm|rm-k> <key>..."
+run git pair tag archive x
+check $st 1 "$out" "usage: git pair <wt|br> <archive|unarchive|rm> ... | list <view>-<branches|worktrees> | keys <wt|br> <archive|rm|rm-k> <key>..."
+run git pair wt bogus x
+check $st 1 "$out" "usage: git pair <wt|br> <archive|unarchive|rm> ... | list <view>-<branches|worktrees> | keys <wt|br> <archive|rm|rm-k> <key>..."
+run git wt-rm -x $tmp/det
+check $st 1 "$out" "usage: git wt-rm [-k] [-D] <worktree>"
+for args in '' stale-branches active-tags; do
+  run git pair list ${=args}
+  check $st 1 "$out" "usage: git pair list <active|archived|all>-<branches|worktrees>"
+done
+for args in '' 'wt bogus'; do
+  run git pair keys ${=args}
+  check $st 1 "$out" "usage: git pair keys <br|wt> <archive|rm|rm-k> <key>..."
+done
+run git wt-archive $tmp/nope
+check $st 1 "$out" "error: no worktree $tmp/nope"
+cd $tmp
+run git pair list active-branches
+check $st 1 "$out" "fatal: not a git repository (or any of the parent directories): .git"
+cd $tmp/r
+
+## The main worktree can't be archived: git says why, and nothing changes
+run git wt-archive $tmp/r
+check $st 1 "$out" "fatal: The main working tree cannot be locked or unlocked"
+check 0 0 "$(git symbolic-ref --short HEAD)" main
+
+## Unarchiving a branch whose name was taken meanwhile
+git branch -q taken
+git br-archive taken >/dev/null
+git branch -q taken
+run git br-unarchive taken
+check $st 1 "$out" "error: branch taken already exists"
+git branch -q -D taken
+git br-unarchive taken >/dev/null
+git branch -q -D taken
+
+## A pair whose worktree was force-removed while archived: the branch comes back alone
+git worktree add -q -b gone $tmp/gone
+git br-archive gone >/dev/null
+git worktree remove -f -f $tmp/gone
+run git br-unarchive gone
+check $st 0 "$out" "Unarchived branch gone"
+run state gone
+check $st 0 "$out" "branch: active
+reason: -
+worktree: -"
+
+## A dirty archived pair is not deleted, and its worktree stays locked
+git worktree add -q -b messy $tmp/messy
+touch $tmp/messy/new
+git br-archive messy wip >/dev/null
+run git br-rm messy
+check $st 1 "$out" "fatal: '$tmp/messy' contains modified or untracked files, use --force to delete it"
+run state messy $tmp/messy
+check $st 0 "$out" "branch: archived
+reason: $today: wip
+worktree: $tmp/messy
+head: detached
+lock: $today: wip"
+
+## A detached worktree on its own
+run git wt-rm $tmp/det
+check $st 0 "$out" "Deleted worktree $tmp/det"
+
+## Lists: remote branches in all (not origin/HEAD), MINE for yours, color unless NO_COLOR
+git update-ref refs/remotes/origin/main main
+git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+git branch -q theirs $(git -c user.name=O -c user.email=o@example.com commit-tree 'HEAD^{tree}' -p HEAD -m theirs)
+check 0 0 "$(git pair list all-branches | cut -f1,2 | grep -E '^origin')" $'origin/main\t-'
+check 0 0 "$(git pair list active-branches | cut -f1 | grep -c '^theirs$')" 1
+check 0 0 "$(MINE=1 git pair list active-branches | cut -f1 | grep -c '^theirs$' || :)" 0
+check 0 0 "$(NO_COLOR= git pair list active-branches | grep -c $'\e\\[' | sed 's/^[1-9][0-9]*$/colored/')" colored
+git symbolic-ref -d refs/remotes/origin/HEAD
+git update-ref -d refs/remotes/origin/main
+git branch -q -D theirs
+
+## The <repo>wt/ layout: a bare repository, its worktrees beside it
+git clone -q --bare $tmp/r $tmp/bw/.bare
+git -C $tmp/bw/.bare worktree add -q $tmp/bw/main main
+cd $tmp/bw/main
+check 0 0 "$(git pair list all-worktrees | cut -f1,2)" "$tmp/bw/main	-"
+check 0 0 "$(git pair list all-worktrees | cut -f3- | ago)" "$(printf '\033[33m \033[0m \033[1mmain\033[0m \033[32mN seconds ago\033[0m \033[2m\033[0m')"
+cd $tmp/r
+
+## The pickers' keys read their answers on stdin, which fzf's execute connects to the terminal
+git worktree add -q -b k1 $tmp/k1
+run eval "print 'via keys' | bash $fzf_git --pair wt archive $tmp/k1"
+check $st 0 "$out" "Archive reason: Archived branch k1 and worktree $tmp/k1"
+check 0 0 "$(state k1 $tmp/k1 | tail -1)" "lock: $today: via keys"
+# A failure waits for enter, so it stays on screen
+run eval "print | bash $fzf_git --pair wt archive $tmp/r"
+check $st 0 "$out" "Archive reason: fatal: The main working tree cannot be locked or unlocked
+Press enter "
+# The only copy of a branch's commits: asks; n keeps it (and waits), y deletes it
+git worktree add -q -b k2 $tmp/k2
+git -C $tmp/k2 commit -q --allow-empty -m 'only on k2'
+run eval "print -l n '' | bash $fzf_git --pair wt rm $tmp/k2"
+check $st 0 "$out" "error: branch k2 has commits no other branch, tag or remote has (-D deletes it anyway, -k keeps it)
+Delete it anyway? [y/N] Press enter "
+run eval "print y | bash $fzf_git --pair br rm k2"
+check $st 0 "$out" "error: branch k2 has commits no other branch, tag or remote has (-D deletes it anyway)
+Delete it anyway? [y/N] Deleted branch k2 and worktree $tmp/k2"
+git worktree add -q -b k3 $tmp/k3
+run eval "bash $fzf_git --pair wt rm-k $tmp/k3 </dev/null"
+check $st 0 "$out" "Deleted worktree $tmp/k3, kept branch k3"
+
 print 'all passed'
