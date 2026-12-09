@@ -1,12 +1,20 @@
-# History and rejected options
+# History
 
-Kept for the reasoning. Nothing here is the plan.
+How the work got here. Nothing here is the plan.
 
-## Options considered
+## Log
 
-| Option | Verdict |
-|---|---|
-| TODO(handoff) | |
+One entry per decision, oldest first. Entries are not edited later.
+
+### TODO(handoff): yyyy-mm-dd: the decision in a few words
+
+TODO(handoff): what was decided, why, and what it replaced.
+
+## Rejected options
+
+| Option | Why not | Decided |
+|---|---|---|
+| TODO(handoff) | | |
 
 ## Known gaps
 

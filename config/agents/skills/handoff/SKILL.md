@@ -15,8 +15,12 @@ writing anything, and follow it over anything you remember about it. A
    repository's, from every worktree, with the branch each was started on
    and its title (`handoff list -a`: every repository's). An entry `<repo>/<folder>` is
    the folder `${HANDOFF_DIR:-~/.local/share/handoffs}/<repo>/<folder>`.
-2. To update a handoff that exists, follow FORMAT.md's "Updating a handoff"
-   and skip to step 5. Otherwise create it, with a short topic (`auth-retry`):
+2. To update a handoff that exists, first check that something was decided
+   since its latest log entry in `history.md` (FORMAT.md's "Updating a
+   handoff" says what counts). If nothing was, tell the user it is current
+   and stop: don't rewrite it, don't change its date. Otherwise follow
+   "Updating a handoff" and skip to step 5. To start one, create it with a
+   short topic (`auth-retry`):
    ```sh
    handoff init <topic>
    ```
@@ -24,10 +28,12 @@ writing anything, and follow it over anything you remember about it. A
    path. Only if the user names a folder, pass that path instead (with a
    `/`, such as `./notes/x`); don't put it among a repository's tracked
    files unless the user says to.
-3. Gather the facts before writing: `git status`, `git log`, the branches and
-   their heads, the commands that run the tests, what this session changed
-   and decided. Check what you state; don't write from memory what a command
-   can tell you.
+3. Gather the facts before writing: what was decided and why, and the
+   phases the work falls into. Use `git log` and the branches to reconstruct
+   how it evolved and the commands that run the tests, but don't copy
+   snapshot details (SHAs, line numbers, test counts) into the handoff: the
+   repository has them. Check what you state; don't write from memory what a
+   command can tell you.
 4. Replace every `TODO(handoff)`, and add topic files as FORMAT.md describes.
    Mark what you read but did not run.
 5. Build it, and fix every error and placeholder warning it reports:
