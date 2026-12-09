@@ -1,0 +1,240 @@
+#!/bin/zsh
+# Tests archiving and deleting worktrees and branches as pairs (bin/git-pair,
+# through the wt-* and br-* aliases in .gitconfig) and the CTRL-G CTRL-B and
+# CTRL-G CTRL-W lists, in a throwaway repository with the dotfiles' git config.
+set -e
+shell=${0:A:h:h}
+tmp=${$(mktemp -d):A}
+trap 'rm -rf "$tmp"' EXIT
+export HOME=$tmp GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=$tmp/gitconfig NO_COLOR=1
+export PATH=$shell/bin:$PATH
+cat >$GIT_CONFIG_GLOBAL <<EOF
+[include]
+	path = $shell/dots/.gitconfig
+[user]
+	name = Test
+	email = test@example.com
+[core]
+	pager = cat
+[init]
+	defaultBranch = main
+EOF
+today=$(date +%F)
+
+check() {
+  [[ $1 == "$2" && $3 == "$4" ]] && return
+  print -r -- "FAILED: expected status $2 and output:"
+  print -r -- "$4"
+  print -r -- "got status $1 and output:"
+  print -r -- "$3"
+  exit 1
+}
+
+# What git holds for branch $1 and worktree $2, one line each
+state() {
+  local b=$1 w=$2
+  print -r -- "branch: $(git show-ref -q --verify refs/heads/$b && print active || { git show-ref -q --verify refs/archive/$b && print archived || print none })"
+  print -r -- "reason: $(git config archive.$b.reason || print -)"
+  print -r -- "worktree: $(git config archive.$b.worktree || print -)"
+  [[ -z $w ]] && return
+  if [[ -d $w ]]; then
+    print -r -- "head: $(git -C $w symbolic-ref -q --short HEAD || print detached)"
+  else
+    print -r -- "head: removed"
+  fi
+  print -r -- "lock: $(git worktree list --porcelain | awk -v w=$w '/^worktree /{ p = substr($0, 10) } p == w && /^locked/{ r = substr($0, 8); print (r == "" ? "(no reason)" : r); f = 1; exit } END { if (!f) print "-" }')"
+}
+
+run() { out=$("$@" 2>&1) && st=0 || st=$? }
+
+git init -q $tmp/r
+cd $tmp/r
+git commit -q --allow-empty -m base
+git branch -q solo
+# feat has a commit no other ref has; done is at main
+git worktree add -q -b feat $tmp/feat
+git -C $tmp/feat commit -q --allow-empty -m 'only on feat'
+git worktree add -q -b done $tmp/done
+git worktree add -q --detach $tmp/det
+mkdir $tmp/feat/sub
+
+## Archiving a worktree archives its branch: from a subdirectory, with .
+cd $tmp/feat/sub
+run git wt-archive . all done
+check $st 0 "$out" "Archived branch feat and worktree $tmp/feat"
+cd $tmp/r
+run state feat $tmp/feat
+check $st 0 "$out" "branch: archived
+reason: $today: all done
+worktree: $tmp/feat
+head: detached
+lock: $today: all done"
+check 0 0 "$(git -C $tmp/feat rev-parse HEAD)" "$(git rev-parse refs/archive/feat)"
+
+run git wt-archive $tmp/feat
+check $st 1 "$out" "error: worktree $tmp/feat is already archived"
+run git br-archive feat
+check $st 1 "$out" "error: branch feat is already archived"
+
+## Unarchiving the branch brings its worktree back onto it
+run git br-unarchive feat
+check $st 0 "$out" "Unarchived branch feat and worktree $tmp/feat"
+run state feat $tmp/feat
+check $st 0 "$out" "branch: active
+reason: -
+worktree: -
+head: feat
+lock: -"
+
+## Archiving a branch checked out in a worktree archives the worktree
+run git br-archive feat
+check $st 0 "$out" "Archived branch feat and worktree $tmp/feat"
+run state feat $tmp/feat
+check $st 0 "$out" "branch: archived
+reason: $today
+worktree: $tmp/feat
+head: detached
+lock: $today"
+
+## Unarchiving the worktree brings its branch back
+run git wt-unarchive ../feat
+check $st 0 "$out" "Unarchived branch feat and worktree $tmp/feat"
+run state feat $tmp/feat
+check $st 0 "$out" "branch: active
+reason: -
+worktree: -
+head: feat
+lock: -"
+
+## A worktree that moved while archived is not put back on its branch
+git wt-archive $tmp/feat >/dev/null
+git -C $tmp/feat commit -q --allow-empty -m 'while archived'
+run git wt-unarchive $tmp/feat
+check $st 1 "$out" "error: worktree $tmp/feat has moved since it was archived; its HEAD is not branch feat's commit"
+git -C $tmp/feat switch -q --detach refs/archive/feat
+git wt-unarchive $tmp/feat >/dev/null
+
+## A branch without a worktree, and a detached worktree, on their own
+run git br-archive solo old idea
+check $st 0 "$out" "Archived branch solo"
+run state solo
+check $st 0 "$out" "branch: archived
+reason: $today: old idea
+worktree: -"
+run git br-unarchive solo
+check $st 0 "$out" "Unarchived branch solo"
+run git br-unarchive solo
+check $st 1 "$out" "error: branch solo is not archived"
+run git wt-archive $tmp/det scratch
+check $st 0 "$out" "Archived worktree $tmp/det"
+run state - $tmp/det
+check $st 0 "$out" "branch: none
+reason: -
+worktree: -
+head: detached
+lock: $today: scratch"
+run git wt-unarchive $tmp/det
+check $st 0 "$out" "Unarchived worktree $tmp/det"
+run git wt-unarchive $tmp/det
+check $st 1 "$out" "error: worktree $tmp/det is not archived"
+
+run git br-archive nope
+check $st 1 "$out" "error: no branch nope"
+run git wt-archive
+check $st 1 "$out" "usage: git wt-archive <worktree> [reason...]"
+run git br-rm
+check $st 1 "$out" "usage: git br-rm [-k] [-D] <branch>"
+
+## The lists behind CTRL-G CTRL-B and CTRL-G CTRL-W: key and mark fields, then the row
+git br-archive solo >/dev/null
+git wt-archive $tmp/feat parked >/dev/null
+fzf_git=$shell/fzf_conf/fzf-git.sh
+run eval "bash $fzf_git --list active-branches | cut -f1,2 | sort"
+check $st 0 "$out" $'done\t-\nmain\t*'
+run eval "bash $fzf_git --list archived-branches | cut -f1,2 | sort"
+check $st 0 "$out" $'refs/archive/feat\tA\nrefs/archive/solo\tA'
+run eval "bash $fzf_git --list all-branches | cut -f1,2 | sort"
+check $st 0 "$out" $'done\t-\nmain\t*\nrefs/archive/feat\tA\nrefs/archive/solo\tA'
+run eval "bash $fzf_git --list archived-branches | grep feat | cut -f3- | tr -s ' '"
+check $st 0 "$out" "A feat (2 seconds ago) $today: parked only on feat"
+run eval "bash $fzf_git --list archived-worktrees | cut -f1,2"
+check $st 0 "$out" "$tmp/feat	A"
+# An archived worktree shows the branch it was archived with
+run eval "bash $fzf_git --list archived-worktrees | cut -f3-"
+check $st 0 "$out" "$(printf '\033[33mA\033[0m \033[1m%s\033[0m \033[36m[feat]\033[0m \033[32m%s\033[0m \033[2m%s\033[0m' $tmp/feat '2 seconds ago' "$today: parked")"
+run eval "bash $fzf_git --list active-worktrees | cut -f1,2 | sort"
+check $st 0 "$out" "$tmp/det	-
+$tmp/done	-
+$tmp/r	-"
+git br-unarchive solo >/dev/null
+git wt-unarchive $tmp/feat >/dev/null
+
+## Deleting a worktree deletes its branch, unless that is the only copy of its commits
+run git wt-rm $tmp/feat
+check $st 1 "$out" "error: branch feat has commits no other branch, tag or remote has (-D deletes it anyway, -k keeps it)"
+run state feat $tmp/feat
+check $st 0 "$out" "branch: active
+reason: -
+worktree: -
+head: feat
+lock: -"
+run git wt-rm $tmp/done
+check $st 0 "$out" "Deleted branch done and worktree $tmp/done"
+run state done $tmp/done
+check $st 0 "$out" "branch: none
+reason: -
+worktree: -
+head: removed
+lock: -"
+
+## -k keeps the other side: the branch for wt-rm, the worktree (detached) for br-rm
+run git wt-rm -k $tmp/feat
+check $st 0 "$out" "Deleted worktree $tmp/feat, kept branch feat"
+run state feat $tmp/feat
+check $st 0 "$out" "branch: active
+reason: -
+worktree: -
+head: removed
+lock: -"
+git worktree add -q $tmp/feat feat
+run git br-rm feat
+check $st 1 "$out" "error: branch feat has commits no other branch, tag or remote has (-D deletes it anyway)"
+run git br-rm -k -D feat
+check $st 0 "$out" "Deleted branch feat, kept worktree $tmp/feat (detached)"
+run state feat $tmp/feat
+check $st 0 "$out" "branch: none
+reason: -
+worktree: -
+head: detached
+lock: -"
+
+## Deleting an archived pair, from the branch: the locked worktree goes too
+git worktree remove $tmp/feat
+git worktree add -q -b again $tmp/again
+git br-archive again >/dev/null
+run git br-rm again
+check $st 0 "$out" "Deleted branch again and worktree $tmp/again"
+run state again $tmp/again
+check $st 0 "$out" "branch: none
+reason: -
+worktree: -
+head: removed
+lock: -"
+
+## A dirty worktree is not removed, and its branch stays
+git worktree add -q -b dirty $tmp/dirty
+touch $tmp/dirty/new
+run git wt-rm $tmp/dirty
+check $st 1 "$out" "fatal: '$tmp/dirty' contains modified or untracked files, use --force to delete it"
+run state dirty $tmp/dirty
+check $st 0 "$out" "branch: active
+reason: -
+worktree: -
+head: dirty
+lock: -"
+
+## A branch without a worktree
+run git br-rm solo
+check $st 0 "$out" "Deleted branch solo"
+
+print 'all passed'
