@@ -77,6 +77,13 @@
 [http]
 	postBuffer = 524288000
 
+# Pushes whose code has review marks, TODO(review[:topic]) comments, are
+# refused; committing them is fine (vimoured/review-marks). Off in one repo:
+# git config hook.review-marks.enabled false
+[hook "review-marks"]
+	command = ~/.config/shell/git-hooks/review-marks
+	event = pre-push
+
 # vim-prompts: rules for every :Ai ask (config/agents/README.md#rules)
 [vim-prompts]
 	rules = ~/.config/vim-prompts/git.md
