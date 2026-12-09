@@ -7,7 +7,8 @@ shell=${0:A:h:h}
 tmp=${$(mktemp -d):A}
 trap 'rm -rf "$tmp"' EXIT
 export HOME=$tmp GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=$tmp/gitconfig NO_COLOR=1
-export PATH=$shell/bin:$PATH
+# This checkout's scripts, not another dotfiles checkout's (git runs git-<name> before an alias)
+path=($shell/bin ${path:#*/.config/shell/bin})
 cat >$GIT_CONFIG_GLOBAL <<EOF
 [include]
 	path = $shell/dots/.gitconfig
@@ -34,8 +35,8 @@ check() {
 state() {
   local b=$1 w=$2
   print -r -- "branch: $(git show-ref -q --verify refs/heads/$b && print active || { git show-ref -q --verify refs/archive/$b && print archived || print none })"
-  print -r -- "reason: $(git config archive.$b.reason || print -)"
-  print -r -- "worktree: $(git config archive.$b.worktree || print -)"
+  print -r -- "reason: $(git config archive.$b.reason || print -- -)"
+  print -r -- "worktree: $(git config archive.$b.worktree || print -- -)"
   [[ -z $w ]] && return
   if [[ -d $w ]]; then
     print -r -- "head: $(git -C $w symbolic-ref -q --short HEAD || print detached)"
@@ -155,13 +156,15 @@ run eval "bash $fzf_git --list archived-branches | cut -f1,2 | sort"
 check $st 0 "$out" $'refs/archive/feat\tA\nrefs/archive/solo\tA'
 run eval "bash $fzf_git --list all-branches | cut -f1,2 | sort"
 check $st 0 "$out" $'done\t-\nmain\t*\nrefs/archive/feat\tA\nrefs/archive/solo\tA'
-run eval "bash $fzf_git --list archived-branches | grep feat | cut -f3- | tr -s ' '"
-check $st 0 "$out" "A feat (2 seconds ago) $today: parked only on feat"
+# Relative dates vary with how long the test takes
+ago() { sed -E 's/[0-9]+ seconds? ago/N seconds ago/' }
+run eval "bash $fzf_git --list archived-branches | grep feat | cut -f3- | tr -s ' ' | ago"
+check $st 0 "$out" "A feat (N seconds ago) only on feat $today: parked"
 run eval "bash $fzf_git --list archived-worktrees | cut -f1,2"
 check $st 0 "$out" "$tmp/feat	A"
 # An archived worktree shows the branch it was archived with
-run eval "bash $fzf_git --list archived-worktrees | cut -f3-"
-check $st 0 "$out" "$(printf '\033[33mA\033[0m \033[1m%s\033[0m \033[36m[feat]\033[0m \033[32m%s\033[0m \033[2m%s\033[0m' $tmp/feat '2 seconds ago' "$today: parked")"
+run eval "bash $fzf_git --list archived-worktrees | cut -f3- | ago"
+check $st 0 "$out" "$(printf '\033[33mA\033[0m \033[1m%s\033[0m \033[36m[feat]\033[0m \033[32m%s\033[0m \033[2m%s\033[0m' '~/feat' 'N seconds ago' "$today: parked")"
 run eval "bash $fzf_git --list active-worktrees | cut -f1,2 | sort"
 check $st 0 "$out" "$tmp/det	-
 $tmp/done	-
@@ -236,5 +239,15 @@ lock: -"
 ## A branch without a worktree
 run git br-rm solo
 check $st 0 "$out" "Deleted branch solo"
+
+## The pickers' keys (--pair), on the rows' keys; those without a prompt
+git worktree add -q -b picked $tmp/picked
+git br-archive picked >/dev/null
+run bash $fzf_git --pair br archive refs/archive/picked
+check $st 0 "$out" "Unarchived branch picked and worktree $tmp/picked"
+run bash $fzf_git --pair br rm origin/main
+check $st 0 "$out" "skip origin/main: not a local branch"
+run bash $fzf_git --pair wt rm $tmp/picked
+check $st 0 "$out" "Deleted branch picked and worktree $tmp/picked"
 
 print 'all passed'
