@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# fzf plugin configuration (shared across bash + zsh)
-# Retrieved via https://github.com/junegunn/fzf-git.sh
+# fzf configuration (shared across bash + zsh)
+# fzf-git.sh retrieved via https://github.com/junegunn/fzf-git.sh
 
-FZF_CONF="$SHELL_CONFIG_BASE/fzf_conf"
+FZF_CONF="$BASE/fzf"
 
 # fzf-git.sh for git fuzzy operations
 if [[ -f "$FZF_CONF/fzf-git.sh" ]]; then

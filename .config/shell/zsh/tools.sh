@@ -16,9 +16,9 @@ if command -v brew >/dev/null 2>&1; then
   if [ -r "$zvm_path" ]; then
     # zsh-vi-mode overwrites keybindings from other plugins during its own init.
     # keybindings.sh's `bindkey -r '^G'` is what clears that, so it has to be
-    # re-run after both stages too, not just plugins/fzf.sh.
+    # re-run after both stages too, not just fzf/init.sh.
     function zvm_after_init zvm_after_lazy_keybindings {
-      source_dir "$BASE/plugins"
+      source_if_exists "$BASE/fzf/init.sh"
       source_if_exists "$BASE/$SHELL_NAME/keybindings.sh"
     }
     # Read once when the plugin is sourced, so it must be set beforehand.

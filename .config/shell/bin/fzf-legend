@@ -6,7 +6,7 @@
 # packs the legend's items into as many rows as the list's width needs, in
 # aligned columns, keys in bold.
 #
-# Set up once, in FZF_DEFAULT_OPTS (fzf_conf/.fzf-default-config.sh):
+# Set up once, in FZF_DEFAULT_OPTS (fzf/.fzf-default-config.sh):
 #
 #   --bind 'start,load,resize:transform:fzf-legend --action'
 #
