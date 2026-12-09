@@ -176,10 +176,12 @@ xmap <leader>cc <Plug>(fugitive-extras-comment)
 nmap <leader>cd <Plug>(fugitive-extras-comment-draft)
 xmap <leader>cd <Plug>(fugitive-extras-comment-draft)
 " review-marks: the next / previous TODO(review[:topic]) comment in the
-" buffer, one above the line, the repository's in the quickfix list
+" buffer, one above the line (or the selection), the repository's in the
+" quickfix list
 nmap ]r <Plug>(review-marks-next)
 nmap [r <Plug>(review-marks-prev)
 nmap <leader>cm <Plug>(review-marks-add)
+xmap <leader>cm <Plug>(review-marks-add)
 nmap <leader>cM <Plug>(review-marks-list)
 " gh-extras: the same keys reply to the thread under the cursor in a :Thread /
 " :Threads list (:Reply / :ReplyDraft)
