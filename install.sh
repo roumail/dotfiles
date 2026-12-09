@@ -24,8 +24,9 @@ if [ "$1" != "--dirty" ] && [ -n "$(git -C "$DOTFILES_DIR" status --porcelain)" 
 fi
 
 check_required_tools() {
-  # cargo, npm, coreutils (mac - tac)
-  local required_tools=("fzf" "uv" "bat" "starship" "wezterm" "git" "vim" "curl" "fd" "rg" "delta" "gh")
+  # cargo, npm, coreutils (mac - tac); go for worktools (git-pair, which the
+  # wt-* and br-* git aliases run)
+  local required_tools=("fzf" "uv" "bat" "starship" "wezterm" "git" "vim" "curl" "fd" "rg" "delta" "gh" "go")
   local os_tools=()
 
   case "$(uname)" in
@@ -51,6 +52,10 @@ check_required_tools() {
     exit 1
   fi
 }
+
+# Steps that failed after the install started: listed at the end, and the
+# script exits 1, so a failure isn't lost in the output
+FAILED=()
 
 # Detect which shell RC we’re installing
 if [ "$USER_SHELL" = "zsh" ]; then
@@ -270,14 +275,10 @@ install_dotconfig_dirs
 echo ""
 
 echo "Installing worktools (git-pair, from github.com/roumail/worktools)..."
-if command -v go >/dev/null 2>&1; then
-  # Private: go fetches it with git, past the module proxy. Into ~/.local/bin,
-  # ahead of the dotfiles' bin/ on PATH (common/path.sh), whatever GOBIN says
-  GOBIN="$HOME/.local/bin" GOPRIVATE=github.com/roumail go install github.com/roumail/worktools/cmd/...@latest ||
-    echo "  ⚠ go install failed: git needs access to github.com/roumail/worktools (private)"
-else
-  echo "  ⚠ go not found: brew install go (git wt-archive, br-archive and the rest need git-pair)"
-fi
+# Private: go fetches it with git, past the module proxy. Into ~/.local/bin,
+# ahead of the dotfiles' bin/ on PATH (common/path.sh), whatever GOBIN says
+GOBIN="$HOME/.local/bin" GOPRIVATE=github.com/roumail go install github.com/roumail/worktools/cmd/...@latest ||
+  FAILED+=("worktools: go install failed; git needs access to github.com/roumail/worktools (private)")
 
 echo ""
 echo "Setting up Vim..."
@@ -308,4 +309,10 @@ echo ""
 echo "Setting up .config.."
 DOT_CONFIG_SRC="$DOTFILES_DIR/config"
 
+if [ ${#FAILED[@]} -gt 0 ]; then
+  echo ""
+  echo "✗ Installation finished with failures:" >&2
+  printf "  - %s\n" "${FAILED[@]}" >&2
+  exit 1
+fi
 echo "Installation complete! Run 'source $RC_FILE' or restart your shell."
