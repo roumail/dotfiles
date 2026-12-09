@@ -364,7 +364,7 @@ cnoreabbrev QA qa
 " fzf-git pickers, on the shell's CTRL-G <letter> keys. What you pick isn't used.
 " Typing CTRL-G during an incremental search waits for the next key now.
 function! s:FzfGit(type) abort
-  execute 'silent !bash ~/.config/shell/fzf_conf/fzf-git.sh --run' a:type '>/dev/null'
+  execute 'silent !bash ~/.config/shell/fzf/fzf-git.sh --run' a:type '>/dev/null'
   redraw!
 endfunction
 

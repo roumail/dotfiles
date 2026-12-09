@@ -151,7 +151,7 @@ check $st 1 "$out" "usage: git br-rm [-k] [-D] <branch>"
 ## The lists behind CTRL-G CTRL-B and CTRL-G CTRL-W: key and mark fields, then the row
 git br-archive solo >/dev/null
 git wt-archive $tmp/feat parked >/dev/null
-fzf_git=$shell/fzf_conf/fzf-git.sh
+fzf_git=$shell/fzf/fzf-git.sh
 run eval "bash $fzf_git --list active-branches | cut -f1,2 | sort"
 check $st 0 "$out" $'done\t-\nmain\t*'
 run eval "bash $fzf_git --list archived-branches | cut -f1,2 | sort"
