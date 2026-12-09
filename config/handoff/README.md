@@ -7,8 +7,8 @@ goes in one; every PDF carries it.
 - `FORMAT.md`, `template/`: the format, and what `handoff init` copies into a
   new handoff. install.sh links this folder to `~/.config/handoff`
   (`$HANDOFF_TEMPLATE_DIR` points `handoff` elsewhere).
-- `handoff` (`.config/shell/bin/handoff`): `init`, `list`, `edit`, `archive`,
-  `unarchive`, `build`. `handoff help` says more; zsh completes the commands with their
+- `handoff` (`.config/shell/bin/handoff`): `init`, `import`, `list`, `edit`,
+  `scope`, `archive`, `unarchive`, `build`. `handoff help` says more; zsh completes the commands with their
   help, and handoff names with their titles
   (`.config/shell/zsh/functions/_handoff`).
 - The agents' skills: `handoff` (`config/agents/skills/handoff`) writes or
@@ -45,7 +45,7 @@ handoffs stay under the old name (`handoff list -a`, `handoff edit
 
 ```sh
 handoff init auth-retry          # ~/.local/share/handoffs/<repo>/2026-12-05-auth-retry
-handoff list                     # this repository's, newest first: entry, branch, title
+handoff list                     # this repository's, newest first: entry, A or -, branch, title
 handoff edit auth-retry          # by topic, folder, or <repo>/<folder>; no name: fzf
                                  # (Vim starts in the folder: :e setup.md adds a topic)
 handoff build auth-retry         # writes <folder>/<folder>.pdf
@@ -59,6 +59,31 @@ Archiving works as it does for worktrees and branches (`git wt-archive`,
 in `.handoff`, and the folder stays where it is, so a name still finds it. In
 `handoff edit`'s picker, as in CTRL-G CTRL-W and CTRL-G CTRL-B, ALT-A switches
 between active, archived and all, and ALT-S archives or unarchives.
+
+## Refreshing a handoff against the code
+
+A handoff written elsewhere, or a while ago, can be made specific to a
+repository as it is now:
+
+```sh
+handoff import ~/notes/handoff_retry.md ~/notes/patches/   # loose files or folders: this repository's, dated today
+handoff scope                                              # pick the handoff, then the paths, then a note
+fd -e py retry | handoff scope -t retry -p 'Is the retry still there?'
+```
+
+`import` copies each file to `<repo>/<today>-<topic>/README.md` (a folder
+whole, its one `.md` as the README), the topic from the name without
+`handoff`/`handover`, and records `from=` in `.handoff`. Every source is
+checked before anything is copied.
+
+`scope` checks the paths (they must exist, inside this repository) before it
+touches anything, then adds a dated block to the handoff's `.scope`: the note,
+and the paths relative to the repository. `.scope` stays out of the PDF. With
+no `-t` it picks the handoff (ALT-P: every project's), and with no paths it
+picks them, then asks for the note. Picking another project's handoff copies it
+into this one as `<today>-<topic>` and archives the original ("refreshed as
+..."), so what's left to refresh is what is still active there. Then ask the
+agent to refresh it: the `handoff` skill reads `.scope`.
 
 A name with a `/` is a path: `handoff init ./notes/x` makes the folder there,
 outside the store, as before.

@@ -20,6 +20,8 @@ _help_subcommands() {
         COMPREPLY=($(compgen -W "$(handoff list archived 2>/dev/null | cut -f1 | sed 's|^[^/]*/||')" -- "$cur")) ;;
       list)
         COMPREPLY=($(compgen -W "-a active archived all" -- "$cur")) ;;
+      import | scope)
+        COMPREPLY=($(compgen -f -- "$cur")) ;;
     esac
   else
     COMPREPLY=($(compgen -f -- "$cur"))
