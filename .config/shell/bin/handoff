@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# handoff: start, find, edit and render handoffs, folders of markdown rendered
+# handoff: start, find, edit, archive and render handoffs, folders of markdown rendered
 # to one PDF. The format and template: config/handoff in the dotfiles, linked
 # to ~/.config/handoff by install.sh. Needs pandoc and xelatex (with the
 # attachfile2 package) to build; git is optional.
@@ -12,13 +12,16 @@ usage() {
   cat <<'EOF'
 Usage: handoff <command> [args]
 
-  init <name>      New handoff in the store, <project>/<yyyy-mm-dd>-<name>,
-                   from the template; a <name> with a / is a path instead
-  list [-a]        This project's handoffs, newest first; -a: every project's
-  edit [name]      Open a handoff's README.md in $EDITOR, in its folder;
-                   no name: pick with fzf
-  build [name]     Render <folder>/<folder>.pdf; no name: the current directory
-  help             Show this help
+  init <name>         New handoff in the store, <project>/<yyyy-mm-dd>-<name>,
+                      from the template; a <name> with a / is a path instead
+  list [-a] [view]    This project's handoffs, newest first; -a: every project's;
+                      view: active (the default), archived or all
+  edit [name]         Open a handoff's README.md in $EDITOR, in its folder;
+                      no name: pick with fzf (ALT-A: view, ALT-S: archive)
+  archive <name> [reason...]  Hide it from list and edit, with a dated reason
+  unarchive <name>    Bring an archived handoff back
+  build [name]        Render <folder>/<folder>.pdf; no name: the current directory
+  help                Show this help
 
 The store is $HANDOFF_DIR (default ~/.local/share/handoffs). <project> is the
 git repository's name, the same from every worktree and subdirectory of it,
@@ -66,20 +69,58 @@ entries() {
   done
 }
 
-# One line per entry: the entry, the branch it was started on, its title
+# An archived handoff's reason, archived=<yyyy-mm-dd>[: reason] in its .handoff,
+# dated as git wt-archive and br-archive date theirs; nothing when it isn't archived
+archived() { sed -n 's/^archived=//p' "$1/.handoff" 2>/dev/null || true; }
+
+# How a handoff is named in messages: its store entry, or its folder outside the store
+entry() { case $1 in "$STORE"/*) echo "${1#"$STORE"/}" ;; *) echo "$1" ;; esac; }
+
+# One line per entry in a view: the entry, A when archived (else -), the branch
+# it was started on, its title, and an archived one's reason
 cmd_list() {
-  local all=
-  case "${1:-}" in
-    -a) all=-a ;;
-    '') ;;
-    *) die "usage: handoff list [-a]" ;;
-  esac
-  local entry branch title
+  local all= view=active
+  while [ $# -gt 0 ]; do
+    case $1 in
+      -a) all=-a ;;
+      active | archived | all) view=$1 ;;
+      *) die "usage: handoff list [-a] [active|archived|all]" ;;
+    esac
+    shift
+  done
+  local entry branch title reason mark
   entries $all | while IFS= read -r entry; do
+    reason=$(archived "$STORE/$entry")
+    case $view in
+      active) [ -z "$reason" ] || continue ;;
+      archived) [ -n "$reason" ] || continue ;;
+    esac
     branch=$(sed -n 's/^branch=//p' "$STORE/$entry/.handoff" 2>/dev/null || true)
     title=$(grep -m1 '^# ' "$STORE/$entry/README.md" 2>/dev/null | sed 's/^# //' || true)
-    printf '%s\t%s\t%s\n' "$entry" "${branch:--}" "${title:--}"
+    mark=-
+    [ -z "$reason" ] || mark=A
+    printf '%s\t%s\t%s\t%s%s\n' "$entry" "$mark" "${branch:--}" "${title:--}" "${reason:+$'\t'$reason}"
   done | if [ -t 1 ]; then column -t -s $'\t'; else cat; fi  # tab-separated when piped
+}
+
+cmd_archive() {
+  [ $# -gt 0 ] || die "usage: handoff archive <name> [reason...]"
+  local dir
+  dir=$(resolve "$1")
+  shift
+  [ -z "$(archived "$dir")" ] || die "$(entry "$dir") is already archived"
+  echo "archived=$(date +%F)${*:+: $*}" >>"$dir/.handoff"
+  echo "handoff: archived $(entry "$dir")"
+}
+
+cmd_unarchive() {
+  [ $# -eq 1 ] || die "usage: handoff unarchive <name>"
+  local dir
+  dir=$(resolve "$1")
+  [ -n "$(archived "$dir")" ] || die "$(entry "$dir") is not archived"
+  grep -v '^archived=' "$dir/.handoff" >"$dir/.handoff.tmp" || true
+  mv "$dir/.handoff.tmp" "$dir/.handoff"
+  echo "handoff: unarchived $(entry "$dir")"
 }
 
 # The folder a name means: a folder, a store entry, or one of this project's by folder or topic
@@ -103,14 +144,21 @@ resolve() {
   esac
 }
 
-# A name's folder, or one picked with fzf from this project's handoffs
+# A name's folder, or one picked with fzf from this project's handoffs. As in
+# CTRL-G CTRL-W and CTRL-G CTRL-B, the prompt names the view, ALT-A changes it
+# and ALT-S archives or unarchives.
 pick() {
   if [ -n "${1:-}" ]; then resolve "$1"; return; fi
   command -v fzf >/dev/null 2>&1 || die "no name given, and fzf not found to pick one"
-  local list line
-  list=$(cmd_list)
+  local list line self=$0
+  list=$(cmd_list all)
   [ -n "$list" ] || die "no handoffs for $(project) (handoff list -a shows every project's)"
-  line=$(fzf --select-1 --exit-0 --delimiter='\t' --prompt 'handoff> ' \
+  list=$(cmd_list)
+  local ask="stty echo icanon </dev/tty >/dev/tty 2>/dev/null; read -r r </dev/tty"
+  line=$(FZF_LEGEND='ALT-A (active/archived/all) ╱ ALT-S (archive/unarchive)' \
+    fzf --select-1 --exit-0 --delimiter='\t' --prompt 'active> ' \
+    --bind "alt-a:transform:case \$FZF_PROMPT in active*) v=archived ;; archived*) v=all ;; *) v=active ;; esac; echo \"change-prompt(\$v> )+reload:'$self' list \$v\"" \
+    --bind "alt-s:execute~if [ {2} = A ]; then '$self' unarchive {1}; else printf 'Archive reason: '; $ask; '$self' archive {1} \$r; fi || { printf 'Press enter '; $ask; }~+reload:'$self' list \${FZF_PROMPT%> }" \
     --preview "bat --color=always --style=plain '$STORE'/{1}/README.md 2>/dev/null || cat '$STORE'/{1}/README.md" \
     <<<"$list") || exit 0
   echo "$STORE/${line%%$'\t'*}"
@@ -255,6 +303,8 @@ case "${1:-help}" in
   init) shift; cmd_init "$@" ;;
   list) shift; cmd_list "$@" ;;
   edit) shift; cmd_edit "$@" ;;
+  archive) shift; cmd_archive "$@" ;;
+  unarchive) shift; cmd_unarchive "$@" ;;
   build) shift; cmd_build "$@" ;;
   help | -h | --help) usage ;;
   *) usage >&2; exit 2 ;;
