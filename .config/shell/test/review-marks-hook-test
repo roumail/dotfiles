@@ -1,0 +1,87 @@
+#!/bin/zsh
+# Tests git-hooks/review-marks registered as ~/.gitconfig registers it, pushing
+# from a throwaway repository to a bare one. Needs git 2.54 or newer (hooks
+# in config).
+set -e
+hook=${0:A:h:h}/git-hooks/review-marks
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=$tmp/gitconfig
+git config --global user.name t
+git config --global user.email t@t
+git config --global init.defaultBranch main
+git config --global hook.review-marks.command "$hook"
+git config --global hook.review-marks.event pre-push
+git init -q --bare "$tmp/remote.git"
+git init -q "$tmp/repo"
+cd "$tmp/repo"
+git remote add origin "$tmp/remote.git"
+# Put together, so this file has no mark for the hook to refuse
+m='TODO(''review'
+
+check() {
+  [[ $1 == "$2" && $3 == "$4" ]] && return
+  print -r -- "FAILED: expected status $2 and output:"
+  print -r -- "$4"
+  print -r -- "got status $1 and output:"
+  print -r -- "$3"
+  exit 1
+}
+
+push() { git push -q "$@" 2>&1 }
+commit() { git add -A && git commit -qm "$1" }
+
+# Code without marks pushes
+print -l 'a' 'b' >a.py
+commit one
+out=$(push origin main) && st=0 || st=$?
+check $st 0 "$out" ''
+
+# Marks commit; the push lists them, of a topic or none, and pushes nothing
+print -l 'a' "# ${m}:retry): back off" 'b' >a.py
+mkdir src
+print -l '' "// ${m}): name" >src/new.js
+commit two
+out=$(push origin main) && st=0 || st=$?
+check $st 1 "${out%%$'\n'error:*}" "review-marks: the code pushed has review marks; do them and delete them first:
+main: a.py:2:# ${m}:retry): back off
+main: src/new.js:2:// ${m}): name"
+check 0 0 "$(git -C ../remote.git log --format=%s main)" one
+
+# Each ref pushed is checked: a new branch and a tag too
+git switch -qc feature
+out=$(push origin feature main) && st=0 || st=$?
+check $st 1 "${out%%$'\n'error:*}" "review-marks: the code pushed has review marks; do them and delete them first:
+main: a.py:2:# ${m}:retry): back off
+main: src/new.js:2:// ${m}): name
+feature: a.py:2:# ${m}:retry): back off
+feature: src/new.js:2:// ${m}): name"
+git tag v1
+out=$(push origin v1) && st=0 || st=$?
+check $st 1 "$(print -r -- $out | sed -n 2p)" "v1: a.py:2:# ${m}:retry): back off"
+
+# Words like the marker aren't marks
+print -l 'a' "# ${m} x): no" "# TODO(reviewer): no" 'b' >a.py
+rm -r src
+commit three
+out=$(push origin feature) && st=0 || st=$?
+check $st 0 "$out" ''
+
+# Once deleted, the commits that had them push
+git switch -q main && git merge -q --ff-only feature
+out=$(push origin main) && st=0 || st=$?
+check $st 0 "$out" ''
+
+# Deleting a branch pushes
+git switch -q feature
+print -r -- "# ${m}): kept" >>a.py
+commit four
+out=$(push origin :feature) && st=0 || st=$?
+check $st 0 "$out" ''
+
+# Off in a repository
+git config hook.review-marks.enabled false
+out=$(push origin feature) && st=0 || st=$?
+check $st 0 "$out" ''
+
+print -r -- 'review-marks-hook-test: all passed'
