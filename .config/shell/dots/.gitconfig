@@ -39,7 +39,8 @@
 
     # archive, unarchive or delete a worktree and its branch together, from
     # either side: hidden from CTRL-G CTRL-W and CTRL-G CTRL-B until ALT-A.
-    # rm -k keeps the other side, -D deletes an unmerged branch (bin/git-pair)
+    # rm -k keeps the other side, -D deletes an unmerged branch (git-pair, from
+    # roumail/worktools: install.sh installs it)
     # g wt-archive <worktree> [reason...] / g wt-unarchive <worktree> / g wt-rm [-k] [-D] <worktree>
     wt-archive = pair wt archive
     wt-unarchive = pair wt unarchive
