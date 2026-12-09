@@ -206,4 +206,77 @@ g -C repo remote add origin git@github.com:someone/thing.git
 (cd repo && "$handoff" init x >/dev/null)
 check 0 0 "$(ls store/thing)" "$today-x"
 
+# import: loose handoffs, files or folders, become this project's entries, dated
+# today, the topic from the name without handoff/handover; the originals stay
+mkdir -p old/patches-dir
+print '# Handoff: retry' >old/handoff_retry_logic.md
+print '# Cache' >old/active-cache-handover.md
+print '# Fix' >old/patches-dir/HANDOFF.md
+print 'diff' >old/patches-dir/0001-fix.patch
+out=$(cd repo && "$handoff" import ../old/handoff_retry_logic.md ../old/active-cache-handover.md ../old/patches-dir 2>&1) && st=0 || st=$?
+check $st 0 "$out" "handoff: imported $tmp/old/handoff_retry_logic.md as thing/$today-retry-logic
+handoff: imported $tmp/old/active-cache-handover.md as thing/$today-active-cache
+handoff: imported $tmp/old/patches-dir as thing/$today-patches-dir"
+check 0 0 "$(<store/thing/$today-retry-logic/README.md)" '# Handoff: retry'
+check 0 0 "$(LC_ALL=C ls -A store/thing/$today-patches-dir)" $'.handoff\n0001-fix.patch\nREADME.md'
+check 0 0 "$(grep '^from=' store/thing/$today-retry-logic/.handoff)" "from=$tmp/old/handoff_retry_logic.md"
+check 0 0 "$(LC_ALL=C ls -A old old/patches-dir)" $'old:\nactive-cache-handover.md\nhandoff_retry_logic.md\npatches-dir\n\nold/patches-dir:\n0001-fix.patch\nHANDOFF.md'
+# Every source is checked first: one bad one, and nothing is imported
+print '# New' >old/new.md
+out=$(cd repo && "$handoff" import ../old/new.md ../old/active-cache-handover.md ../old/nope.md 2>&1) && st=0 || st=$?
+check $st 1 "$out" "handoff: nothing imported:
+  ../old/active-cache-handover.md: thing/$today-active-cache already exists
+  ../old/nope.md: no such file or folder"
+check 0 0 "$(ls store/thing | grep -c new)" 0
+
+# scope: paths, as arguments and on stdin, and a note (-p) are added to the
+# handoff's .scope, for the agent's refresh; it prints the handoff's folder
+mkdir -p repo/app/tasks
+print x >repo/app/celery.py
+print y >repo/app/tasks/a.py
+out=$(cd repo/app && print tasks | "$handoff" scope -t retry-logic -p 'Does the retry still exist?' celery.py 2>$tmp/err) && st=0 || st=$?
+check $st 0 "$out" "$tmp/store/thing/$today-retry-logic"
+check 0 0 "$(<$tmp/err)" "handoff: scoped thing/$today-retry-logic: 2 paths and a note; ask the agent to refresh it"
+check 0 0 "$(<store/thing/$today-retry-logic/.scope)" "## $today
+Does the retry still exist?
+
+- app/celery.py
+- app/tasks/"
+# Another run adds a block
+out=$(cd repo && "$handoff" scope -t retry-logic app/celery.py 2>&1 >/dev/null) && st=0 || st=$?
+check $st 0 "$out" "handoff: scoped thing/$today-retry-logic: 1 path; ask the agent to refresh it"
+check 0 0 "$(<store/thing/$today-retry-logic/.scope)" "## $today
+Does the retry still exist?
+
+- app/celery.py
+- app/tasks/
+
+## $today
+- app/celery.py"
+# Everything is checked first: a bad path, and nothing is recorded
+out=$(cd repo && "$handoff" scope -t retry-logic app/nope ../old/new.md app/celery.py 2>&1) && st=0 || st=$?
+check $st 1 "$out" "handoff: nothing recorded:
+  app/nope: no such file or folder
+  ../old/new.md: outside this repository"
+check 0 0 "$(grep -c '^## ' store/thing/$today-retry-logic/.scope)" 2
+out=$(cd old && "$handoff" scope -t x a 2>&1) && st=0 || st=$?
+check $st 1 "$out" "handoff: scope needs a git repository: paths are recorded relative to it"
+out=$(cd repo && "$handoff" scope -t retry-logic </dev/null 2>&1) && st=0 || st=$?
+check $st 1 "$out" "handoff: nothing to record: give paths or a note (-p)"
+out=$(cd repo && "$handoff" scope app/celery.py </dev/null 2>&1) && st=0 || st=$?
+check $st 1 "$out" "handoff: no handoff given (-t), and no terminal to pick one"
+# The .scope stays out of the PDF
+check 0 0 "$(cd repo && "$handoff" scope -t retry-logic -p 'A note alone' </dev/null 2>&1 >/dev/null)" "handoff: scoped thing/$today-retry-logic: a note; ask the agent to refresh it"
+
+# A handoff from another project is copied into this one, and the source archived
+out=$(cd repo && "$handoff" scope -t misc/$today-loose app/celery.py 2>$tmp/err) && st=0 || st=$?
+check $st 0 "$out" "$tmp/store/thing/$today-loose"
+check 0 0 "$(<$tmp/err)" "handoff: copied misc/$today-loose to thing/$today-loose, and archived misc/$today-loose
+handoff: scoped thing/$today-loose: 1 path; ask the agent to refresh it"
+check 0 0 "$(grep -E '^(project|from|archived)=' store/thing/$today-loose/.handoff)" "project=thing
+from=misc/$today-loose"
+check 0 0 "$(grep '^archived=' store/misc/$today-loose/.handoff)" "archived=$today: refreshed as thing/$today-loose"
+out=$(cd repo && "$handoff" scope -t misc/$today-loose app/celery.py 2>&1) && st=0 || st=$?
+check $st 1 "$out" "handoff: thing/$today-loose already exists; scope it by name to add to it"
+
 print 'all passed'
