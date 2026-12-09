@@ -10,8 +10,10 @@ goes in one; every PDF carries it.
 - `handoff` (`.config/shell/bin/handoff`): `init`, `list`, `edit`, `build`. `handoff help` says more; zsh completes the commands with their
   help, and handoff names with their titles
   (`.config/shell/zsh/functions/_handoff`).
-- The agents' `handoff` skill (`config/agents/skills/handoff`) writes one
-  with these.
+- The agents' skills: `handoff` (`config/agents/skills/handoff`) writes or
+  updates the markdown, and `handoff-pdf`
+  (`config/agents/skills/handoff-pdf`) builds the PDF from it, only when
+  asked.
 
 Needs pandoc and xelatex to build: `brew install pandoc && brew install --cask
 basictex`, then `sudo tlmgr install attachfile2`.
