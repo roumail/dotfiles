@@ -89,7 +89,8 @@ print '# Appendix\n\nAlso [history](history.md).' >done/appendix.md
 out=$("$handoff" build done 2>&1) && st=0 || st=$?
 check $st 0 "$out" "handoff: wrote $tmp/done/done.pdf"
 check 0 0 "$(embedded done/done.pdf)" $'README.md\nsetup.md\nhistory.md\nappendix.md\nFORMAT.md'
-check 0 0 "$(links done/done.pdf)" $'setupmd\nhistorymd__options\nsetupmd\nhistorymd\nappendixmd\nreadmemd__status\nsetupmd__status\nhistorymd'
+# A link to a whole file goes to its title: pandoc 3.2 and later give a file's start no target
+check 0 0 "$(links done/done.pdf)" $'setupmd__setup\nhistorymd__options\nsetupmd__setup\nhistorymd__history\nappendixmd__appendix\nreadmemd__status\nsetupmd__status\nhistorymd__history'
 
 # The commit is on the title page, and changes not committed are flagged, new files included
 git -C done init -q
@@ -270,16 +271,22 @@ check $st 1 "$out" "handoff: no handoff given (-t), and no terminal to pick one"
 # The .scope stays out of the PDF
 check 0 0 "$(cd repo && "$handoff" scope -t retry-logic -p 'A note alone' </dev/null 2>&1 >/dev/null)" "handoff: scoped thing/$today-retry-logic: a note; ask the agent to refresh it"
 
-# A handoff from another project is copied into this one, and the source archived
+# A handoff from another project is copied into this one; the source stays as it is
 out=$(cd repo && "$handoff" scope -t misc/$today-loose app/celery.py 2>$tmp/err) && st=0 || st=$?
 check $st 0 "$out" "$tmp/store/thing/$today-loose"
-check 0 0 "$(<$tmp/err)" "handoff: copied misc/$today-loose to thing/$today-loose, and archived misc/$today-loose
+check 0 0 "$(<$tmp/err)" "handoff: copied misc/$today-loose to thing/$today-loose
 handoff: scoped thing/$today-loose: 1 path; ask the agent to refresh it"
 check 0 0 "$(grep -E '^(project|from|archived)=' store/thing/$today-loose/.handoff)" "project=thing
 from=misc/$today-loose"
-check 0 0 "$(grep '^archived=' store/misc/$today-loose/.handoff)" "archived=$today: refreshed as thing/$today-loose"
+check 0 0 "$(grep -c '^archived=' store/misc/$today-loose/.handoff)" 0
 out=$(cd repo && "$handoff" scope -t misc/$today-loose app/celery.py 2>&1) && st=0 || st=$?
 check $st 1 "$out" "handoff: thing/$today-loose already exists; scope it by name to add to it"
+# ... and another repository gets its own copy of the same source
+git init -q second
+out=$(cd second && "$handoff" scope -t misc/$today-loose -p 'Here too?' 2>&1) && st=0 || st=$?
+check $st 0 "$out" "handoff: copied misc/$today-loose to second/$today-loose
+handoff: scoped second/$today-loose: a note; ask the agent to refresh it
+$tmp/store/second/$today-loose"
 
 # Errors, each before anything changes
 out=$("$handoff" init 2>&1) && st=0 || st=$?
