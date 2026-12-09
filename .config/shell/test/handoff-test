@@ -261,6 +261,14 @@ check $st 1 "$out" "handoff: nothing recorded:
 check 0 0 "$(grep -c '^## ' store/thing/$today-retry-logic/.scope)" 2
 out=$(cd old && "$handoff" scope -t x a 2>&1) && st=0 || st=$?
 check $st 1 "$out" "handoff: scope needs a git repository: paths are recorded relative to it"
+# In a <repo>wt/ layout (a bare repository, its worktrees beside it), its root
+# is no worktree: scope says where to go instead
+git clone -q --bare repo lay/.bare
+print 'gitdir: ./.bare' >lay/.git
+git -C lay worktree add -q $tmp/lay/main main
+out=$(cd lay && "$handoff" scope -t retry-logic -p 'Here?' 2>&1) && st=0 || st=$?
+check $st 1 "$out" "handoff: scope runs inside a worktree, and this is none; cd into one of:
+  ${tmp:A}/lay/main"
 out=$(cd repo && "$handoff" scope -t retry-logic </dev/null 2>&1) && st=0 || st=$?
 check $st 1 "$out" "handoff: nothing to record: give paths or a note (-p)"
 out=$(cd repo && "$handoff" scope app/celery.py </dev/null 2>&1) && st=0 || st=$?
