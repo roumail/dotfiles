@@ -6,37 +6,34 @@
 
 ## Status
 
-*As of TODO(handoff): date. Update this section, and only this section, when the plan changes.*
+*Updated TODO(handoff): the date of the latest decision in [history.md](history.md#log).
+Change this section only when something is decided.*
 
-**Current plan:** TODO(handoff)
+**Phase:** TODO(handoff): the current phase, see [Phases](#phases).
 
-**Not decided:** TODO(handoff), or remove this line.
-
-**Next actions**
-
-1. TODO(handoff)
+**Where it stands:** TODO(handoff): what works, what doesn't yet, what it is waiting for.
 
 **Open questions**
 
-| Question | Who | Blocks |
+| Question | Who decides | Blocks |
 |---|---|---|
 | TODO(handoff) | | |
-
-**Pinned versions:** TODO(handoff)
 
 **Resuming**
 
 ```sh
-TODO(handoff): the commands to get back to a working state
+TODO(handoff): the worktree, the branch, the tests
 ```
 
-| Branch | Head |
-|---|---|
-| TODO(handoff) | |
+## Phases
+
+1. **TODO(handoff): name** (*current*): the outcome it delivers.
+   - TODO(handoff): a remaining step
+2. **TODO(handoff): name** (*next*): the outcome it delivers.
 
 ## Context
 
-TODO(handoff): why the work exists, and what is observably wrong today.
+TODO(handoff): why the work exists, and what is wrong without it.
 
 ## Decision
 
@@ -44,9 +41,9 @@ TODO(handoff): what was chosen, and the boundaries of the design.
 
 ## Contents
 
-This README is the current truth. The documents below are reference, and
-[history.md](history.md) is rationale only, never the plan.
+This README is where the work is going. The documents below are reference,
+and [history.md](history.md) is how it got here, never the plan.
 
 | Document | What it covers |
 |---|---|
-| [history.md](history.md) | Rejected options, earlier attempts, known gaps |
+| [history.md](history.md) | The decisions so far, rejected options, known gaps |
