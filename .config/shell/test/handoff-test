@@ -136,10 +136,10 @@ check $st 0 "$out" "handoff: created $tmp/store/repo/$today-auth; replace every 
 check 0 0 "$(<store/repo/$today-auth/.handoff)" $'project=repo\nworktree='"${tmp:A}"$'/repo-feat\nbranch=feat\ndir=sub/\ncreated='"$today"
 (cd repo && "$handoff" init "2026-01-02-old" >/dev/null)
 
-# Newest first, with the branch each was started on and its title
+# Newest first: the entry, - (A when archived), the branch it was started on, its title
 title='TODO(handoff): what the work is, as a sentence a stranger understands'
 out=$(cd repo && "$handoff" list 2>&1) && st=0 || st=$?
-check $st 0 "$out" "repo/$today-auth"$'\tfeat\t'"$title"$'\nrepo/2026-01-02-old\tmain\t'"$title"
+check $st 0 "$out" "repo/$today-auth"$'\t-\tfeat\t'"$title"$'\nrepo/2026-01-02-old\t-\tmain\t'"$title"
 
 # A name is a folder, a topic, or a store entry from anywhere
 # edit opens the README in the handoff's folder; this editor prints what it was given
@@ -160,6 +160,37 @@ mkdir -p repo/somedir
 check 0 0 "$(comp repo edit '')" "2026-01-02-old"$'
 '"$today-auth"
 check 0 0 "$(comp repo build ./so)" "./somedir"
+
+# Archiving hides a handoff from list, edit's picker and completion until asked
+# for, with a dated reason as git wt-archive and br-archive date theirs; it stays
+# where it is, so a name still finds it
+out=$(cd repo && "$handoff" archive 2026-01-02-old superseded by auth 2>&1) && st=0 || st=$?
+check $st 0 "$out" "handoff: archived repo/2026-01-02-old"
+check 0 0 "$(grep '^archived=' store/repo/2026-01-02-old/.handoff)" "archived=$today: superseded by auth"
+check 0 0 "$(cd repo && "$handoff" list)" "repo/$today-auth"$'\t-\tfeat\t'"$title"
+check 0 0 "$(cd repo && "$handoff" list active)" "repo/$today-auth"$'\t-\tfeat\t'"$title"
+check 0 0 "$(cd repo && "$handoff" list archived)" "repo/2026-01-02-old"$'\tA\tmain\t'"$title"$'\t'"$today: superseded by auth"
+check 0 0 "$(cd repo && "$handoff" list all | cut -f1,2)" "repo/$today-auth"$'\t-\nrepo/2026-01-02-old\tA'
+check 0 0 "$(cd repo && "$handoff" list -a archived | cut -f1)" "repo/2026-01-02-old"
+check 0 0 "$(cd repo && "$handoff" edit 2026-01-02-old)" "$tmp/store/repo/2026-01-02-old/README.md"
+check 0 0 "$(comp repo edit '')" "$today-auth"
+check 0 0 "$(comp repo archive '')" "$today-auth"
+check 0 0 "$(comp repo unarchive '')" "2026-01-02-old"
+out=$(cd repo && "$handoff" archive 2026-01-02-old 2>&1) && st=0 || st=$?
+check $st 1 "$out" "handoff: repo/2026-01-02-old is already archived"
+out=$(cd repo && "$handoff" unarchive 2026-01-02-old 2>&1) && st=0 || st=$?
+check $st 0 "$out" "handoff: unarchived repo/2026-01-02-old"
+check 0 0 "$(grep -c '^archived=' store/repo/2026-01-02-old/.handoff)" 0
+out=$(cd repo && "$handoff" unarchive 2026-01-02-old 2>&1) && st=0 || st=$?
+check $st 1 "$out" "handoff: repo/2026-01-02-old is not archived"
+out=$("$handoff" archive 2>&1) && st=0 || st=$?
+check $st 1 "$out" "handoff: usage: handoff archive <name> [reason...]"
+out=$("$handoff" list stale 2>&1) && st=0 || st=$?
+check $st 1 "$out" "handoff: usage: handoff list [-a] [active|archived|all]"
+# A handoff outside the store is named by its folder
+"$handoff" init ./loose-folder >/dev/null
+out=$("$handoff" archive ./loose-folder 2>&1) && st=0 || st=$?
+check $st 0 "$out" "handoff: archived $tmp/loose-folder"
 
 # Outside a repository: misc; -a lists every project's
 "$handoff" init loose >/dev/null

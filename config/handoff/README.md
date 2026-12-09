@@ -7,7 +7,8 @@ goes in one; every PDF carries it.
 - `FORMAT.md`, `template/`: the format, and what `handoff init` copies into a
   new handoff. install.sh links this folder to `~/.config/handoff`
   (`$HANDOFF_TEMPLATE_DIR` points `handoff` elsewhere).
-- `handoff` (`.config/shell/bin/handoff`): `init`, `list`, `edit`, `build`. `handoff help` says more; zsh completes the commands with their
+- `handoff` (`.config/shell/bin/handoff`): `init`, `list`, `edit`, `archive`,
+  `unarchive`, `build`. `handoff help` says more; zsh completes the commands with their
   help, and handoff names with their titles
   (`.config/shell/zsh/functions/_handoff`).
 - The agents' skills: `handoff` (`config/agents/skills/handoff`) writes or
@@ -48,7 +49,16 @@ handoff list                     # this repository's, newest first: entry, branc
 handoff edit auth-retry          # by topic, folder, or <repo>/<folder>; no name: fzf
                                  # (Vim starts in the folder: :e setup.md adds a topic)
 handoff build auth-retry         # writes <folder>/<folder>.pdf
+handoff archive auth-retry done  # hidden from list, edit's picker and completion
+handoff list archived            # archived only; all: both
+handoff unarchive auth-retry
 ```
+
+Archiving works as it does for worktrees and branches (`git wt-archive`,
+`git br-archive`): it records a dated reason, `archived=<yyyy-mm-dd>: <reason>`
+in `.handoff`, and the folder stays where it is, so a name still finds it. In
+`handoff edit`'s picker, as in CTRL-G CTRL-W and CTRL-G CTRL-B, ALT-A switches
+between active, archived and all, and ALT-S archives or unarchives.
 
 A name with a `/` is a path: `handoff init ./notes/x` makes the folder there,
 outside the store, as before.
