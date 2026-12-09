@@ -8,6 +8,17 @@ if (( CURRENT == 2 )); then
   _help_subcommands handoff
   return
 fi
+case $words[2] in
+  import) _files; return ;;
+  scope)
+    _arguments '-t[the handoff]:handoff:->handoff' '-p[a note for these paths]:note: ' '*:path:_files'
+    [[ $state == handoff ]] || return
+    for line in "${(@f)$(command handoff list 2>/dev/null)}"; do
+      [[ -n $line ]] && entries+=("${${line%%$'\t'*}#*/}:${line##*$'\t'}")
+    done
+    _describe -t handoffs handoff entries
+    return ;;
+esac
 (( CURRENT == 3 )) || return 1
 case $words[2] in
   list)

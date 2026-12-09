@@ -19,7 +19,14 @@ writing anything, and follow it over anything you remember about it. A
    and its title (`handoff list -a`: every repository's; `handoff list all`
    adds the archived ones, marked `A`). An entry `<repo>/<folder>` is
    the folder `${HANDOFF_DIR:-~/.local/share/handoffs}/<repo>/<folder>`.
-2. To update a handoff that exists, first check that something was decided
+2. To refresh a handoff that has a `.scope` (written by `handoff scope`):
+   each dated block there is an instruction, its note saying what to check
+   and its paths, relative to the repository, where. Read those paths, and
+   rewrite the handoff to match the code as it is now, in FORMAT.md's format
+   (an imported handoff may predate it). Record in `history.md` which
+   `.scope` blocks you applied and what changed; a later refresh applies only
+   the blocks after them. Then continue at step 5.
+   To update a handoff that exists, first check that something was decided
    since its latest log entry in `history.md` (FORMAT.md's "Updating a
    handoff" says what counts). If nothing was, tell the user it is current
    and stop: don't rewrite it, don't change its date. Otherwise follow
