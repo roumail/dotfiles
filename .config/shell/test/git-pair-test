@@ -1,5 +1,6 @@
 #!/bin/zsh
-# Tests archiving and deleting worktrees and branches as pairs (git-pair: bin/ or $GIT_PAIR_BIN,
+# Tests archiving and deleting worktrees and branches as pairs (git-pair, from roumail/worktools:
+# $GIT_PAIR_BIN's, else the one on PATH;
 # through the wt-* and br-* aliases in .gitconfig) and the CTRL-G CTRL-B and
 # CTRL-G CTRL-W lists, in a throwaway repository with the dotfiles' git config.
 set -e
@@ -8,7 +9,7 @@ tmp=${$(mktemp -d):A}
 trap 'rm -rf "$tmp"' EXIT
 export HOME=$tmp GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=$tmp/gitconfig NO_COLOR=1
 # This checkout's scripts, not another dotfiles checkout's (git runs git-<name> before an alias).
-# GIT_PAIR_BIN: a folder whose git-pair is tested instead, such as a worktools build.
+# GIT_PAIR_BIN: a folder whose git-pair is tested, such as a worktools build.
 path=(${GIT_PAIR_BIN:+${GIT_PAIR_BIN:A}} $shell/bin ${path:#*/.config/shell/bin})
 cat >$GIT_CONFIG_GLOBAL <<EOF
 [include]
