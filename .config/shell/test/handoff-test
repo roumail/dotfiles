@@ -1,8 +1,10 @@
 #!/bin/zsh
-# Tests bin/handoff with the dotfiles' format and template, in a throwaway directory.
+# Tests handoff with the dotfiles' format and template, in a throwaway directory:
+# bin/handoff, or with HANDOFF_BIN set, that folder's (such as a worktools build).
 # Needs pandoc, xelatex (with attachfile2), pdftotext and pdfdetach (poppler), and qpdf.
 set -e
-handoff=${0:A:h:h}/bin/handoff
+shell=${0:A:h:h}
+handoff=${${HANDOFF_BIN:+${HANDOFF_BIN:A}/handoff}:-$shell/bin/handoff}
 export HANDOFF_TEMPLATE_DIR=${0:A:h:h:h:h}/config/handoff
 for tool in pandoc xelatex pdftotext pdfdetach qpdf; do
   command -v $tool >/dev/null || { print -r -- "missing $tool"; exit 1; }
@@ -155,7 +157,7 @@ check $st 1 "$out" "handoff: no handoff nope in repo (handoff list -a shows ever
 # folders once the word is a path
 comp() { (cd $1 && PATH=${handoff:h}:$PATH bash -c 'source "$0"; COMP_WORDS=(handoff "$1" "$2"); COMP_CWORD=2
   _help_subcommands handoff; printf "%s\n" "${COMPREPLY[@]}"' $completion $2 "$3" | sort) }
-completion=${handoff:h:h}/bash/completion.sh
+completion=$shell/bash/completion.sh
 mkdir -p repo/somedir
 check 0 0 "$(comp repo edit '')" "2026-01-02-old"$'
 '"$today-auth"
