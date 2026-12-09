@@ -270,6 +270,17 @@ install_dotconfig_dirs
 
 echo ""
 
+echo "Installing worktools (git-pair, from github.com/roumail/worktools)..."
+if command -v go >/dev/null 2>&1; then
+  # Private: go fetches it with git, past the module proxy. Into ~/.local/bin,
+  # ahead of the dotfiles' bin/ on PATH (common/path.sh), whatever GOBIN says
+  GOBIN="$HOME/.local/bin" GOPRIVATE=github.com/roumail go install github.com/roumail/worktools/cmd/...@latest ||
+    echo "  ⚠ go install failed: git needs access to github.com/roumail/worktools (private)"
+else
+  echo "  ⚠ go not found: brew install go (git wt-archive, br-archive and the rest need git-pair)"
+fi
+
+echo ""
 echo "Setting up Vim..."
 mkdir -p "$HOME/.vim"
 
