@@ -7,7 +7,7 @@ goes in one; every PDF carries it.
 - `FORMAT.md`, `template/`: the format, and what `handoff init` copies into a
   new handoff. install.sh links this folder to `~/.config/handoff`
   (`$HANDOFF_TEMPLATE_DIR` points `handoff` elsewhere).
-- `handoff` (`.config/shell/bin/handoff`): `init`, `import`, `list`, `edit`,
+- `handoff` (from roumail/worktools, which `install.sh` installs): `init`, `import`, `list`, `edit`,
   `scope`, `archive`, `unarchive`, `build`. `handoff help` says more; zsh completes the commands with their
   help, and handoff names with their titles
   (`.config/shell/zsh/functions/_handoff`).
