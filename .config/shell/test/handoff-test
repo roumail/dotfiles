@@ -229,12 +229,12 @@ check $st 1 "$out" "handoff: nothing imported:
   ../old/nope.md: no such file or folder"
 check 0 0 "$(ls store/thing | grep -c new)" 0
 
-# scope: paths, as arguments and on stdin, and a note (-p) are added to the
+# scope: paths, as arguments or else on stdin, and a note (-p) are added to the
 # handoff's .scope, for the agent's refresh; it prints the handoff's folder
 mkdir -p repo/app/tasks
 print x >repo/app/celery.py
 print y >repo/app/tasks/a.py
-out=$(cd repo/app && print tasks | "$handoff" scope -t retry-logic -p 'Does the retry still exist?' celery.py 2>$tmp/err) && st=0 || st=$?
+out=$(cd repo/app && print -l celery.py tasks | "$handoff" scope -t retry-logic -p 'Does the retry still exist?' 2>$tmp/err) && st=0 || st=$?
 check $st 0 "$out" "$tmp/store/thing/$today-retry-logic"
 check 0 0 "$(<$tmp/err)" "handoff: scoped thing/$today-retry-logic: 2 paths and a note; ask the agent to refresh it"
 check 0 0 "$(<store/thing/$today-retry-logic/.scope)" "## $today
