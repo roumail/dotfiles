@@ -56,144 +56,31 @@ __fzf_git_pager() {
   echo "${pager:-cat}"
 }
 
-# ALT-S, CTRL-X and ALT-X in CTRL-G CTRL-B and CTRL-G CTRL-W: git pair on the
-# selected rows' keys, a branch's ref or a worktree's path.
-#   --pair <br|wt> archive <key>...   archives the active ones (asking one reason
-#                                     for all) and unarchives the archived ones
-#   --pair <br|wt> rm|rm-k <key>...   git br-rm / wt-rm, with -k for rm-k; asks
-#                                     before -D when a branch is the only copy
-# Waits for enter when anything failed, so the error stays on screen.
+# ALT-S, CTRL-X and ALT-X in CTRL-G CTRL-B and CTRL-G CTRL-W, on the selected
+# rows' keys: git pair keys (roumail/worktools) archives, unarchives or
+# deletes each with its worktree or branch, asking what it needs.
 if [[ $1 == --pair ]]; then
-  kind=$2 act=$3
-  shift 3
-  ask() {
-    printf '%s' "$1"
-    # From the CTRL-G widget the terminal is in zle's mode, without echo
-    stty echo icanon </dev/tty >/dev/tty 2>/dev/null
-    read -r REPLY </dev/tty
-  }
-  archived() {
-    if [[ $kind == br ]]; then
-      [[ $1 == refs/archive/* ]]
-    else
-      git worktree list --porcelain | awk -v w="$1" '/^worktree /{ p = substr($0, 10) } p == w && /^locked/{ f = 1 } END { exit !f }'
-    fi
-  }
-  names=() states=() ok=1 r= k=
-  for key; do
-    name=$key
-    if [[ $kind == br ]]; then
-      name=${key#refs/archive/}
-      git show-ref -q --verify "refs/heads/$name" || git show-ref -q --verify "refs/archive/$name" ||
-        { echo "skip $key: not a local branch"; continue; }
-    fi
-    names+=("$name")
-    archived "$key" && states+=(A) || states+=(-)
-  done
-  [[ $act == rm-k ]] && k=-k
-  [[ $act == archive && " ${states[*]} " == *' - '* ]] && { ask 'Archive reason: '; r=$REPLY; }
-  for i in "${!names[@]}"; do
-    name=${names[i]}
-    case $act in
-      archive)
-        if [[ ${states[i]} == A ]]; then git pair "$kind" unarchive "$name"
-        else git pair "$kind" archive "$name" ${r:+"$r"}
-        fi || ok=
-        ;;
-      rm|rm-k)
-        out=$(git pair "$kind" rm $k "$name" 2>&1) && { echo "$out"; continue; }
-        echo "$out"
-        if [[ $out == *'-D deletes'* ]]; then
-          ask 'Delete it anyway? [y/N] '
-          [[ $REPLY == y ]] && git pair "$kind" rm $k -D "$name" && continue
-        fi
-        ok=
-        ;;
-    esac
-  done
-  [[ -n $ok ]] || ask 'Press enter '
-  exit 0
+  shift
+  exec git pair keys "$@"
 fi
 
 if [[ $1 == --list ]]; then
   shift
   if [[ $# -eq 1 ]]; then
-    # Branches in a view: active (local), archived (git br-archive: refs/archive,
-    # reason in archive.<b>.reason) or all (local, remote and archived). With
-    # MINE set, only those whose last commit was authored by user.email.
-    # Rows: ref \t mark (* current, A archived, - other) \t the row shown:
-    # mark, name, date, subject, and an archived branch's reason
-    branches() {
-      local view=$1 rows remotes=
-      [[ $view == all ]] && remotes=refs/remotes
-      rows=$(
-        {
-          [[ $view == archived ]] || git for-each-ref refs/heads $remotes \
-            --sort=-committerdate --sort=-HEAD --color=$(__fzf_git_color) \
-            --format=$'%(if)%(symref)%(then)%(else)%(authoremail)\t%(refname:short)\t%(if:equals=*)%(HEAD)%(then)*%(else)-%(end)\t%(HEAD) %(color:yellow)%(refname:short) %(color:green)(%(committerdate:relative))%(color:reset)\t%(color:blue)%(subject)%(color:reset)%(end)'
-          [[ $view == active ]] || git for-each-ref refs/archive \
-            --sort=-committerdate --color=$(__fzf_git_color) \
-            --format=$'%(authoremail)\t%(refname)\tA\tA %(color:yellow)%(refname:lstrip=2) %(color:green)(%(committerdate:relative))%(color:reset)\t%(color:blue)%(subject)%(color:reset)'
-        } | awk -F'\t' -v OFS='\t' -v me="${MINE:+<$(git config user.email)>}" '
-          FILENAME == ARGV[1] {
-            k = $0; sub(/ .*/, "", k); sub(/^archive\./, "", k); sub(/\.reason$/, "", k)
-            r = $0; sub(/^[^ ]* /, "", r); reason[k] = r; next
-          }
-          NF < 5 || (me && tolower($1) != tolower(me)) { next }
-          $3 == "A" { b = $2; sub(/^refs\/archive\//, "", b); $6 = (b in reason ? reason[b] : "-") }
-          { $1 = ""; print substr($0, 2) }
-        ' <(git config --get-regexp '^archive\..*\.reason$') -
-      )
-      [[ -n $rows ]] || return 0
-      paste -d$'\t' <(cut -f1,2 <<< "$rows") <(cut -f3- <<< "$rows" | column -ts$'\t')
-    }
     refs() {
       git for-each-ref "$@" --sort=-creatordate --sort=-HEAD --color=$(__fzf_git_color) --format=$'%(if:equals=refs/remotes)%(refname:rstrip=-2)%(then)%(color:magenta)remote-branch%(else)%(if:equals=refs/heads)%(refname:rstrip=-2)%(then)%(color:brightgreen)branch%(else)%(if:equals=refs/tags)%(refname:rstrip=-2)%(then)%(color:brightcyan)tag%(else)%(if:equals=refs/stash)%(refname:rstrip=-2)%(then)%(color:brightred)stash%(else)%(color:white)%(refname:rstrip=-2)%(end)%(end)%(end)%(end)\t%(color:yellow)%(refname:short) %(color:green)(%(creatordate:relative))\t%(color:blue)%(subject)%(color:reset)' | column -ts$'\t'
     }
     hashes() {
       git log --date=short --format="%C(green)%C(bold)%cd %C(auto)%h%d %s (%an)" --graph --color=$(__fzf_git_color) "$@" $LIST_OPTS
     }
-    # Locked worktrees count as archived (git wt-archive), each shown with the
-    # branch it was archived with (archive.<b>.worktree). $1 is active, archived or all.
-    # Rows: path \t A (archived) or - \t the row shown, newest commit first
-    worktrees() {
-      local root
-      root=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
-      awk -v view="$1" -v root="$root" -v home="$HOME" '
-        function emit(  name, d) {
-          if (path == "" || bare) return
-          if ((view == "active" && locked) || (view == "archived" && !locked)) return
-          if (path == root) name = "."
-          else if (index(path, root "/") == 1) name = substr(path, length(root) + 2)
-          else if (index(path, home "/") == 1) name = "~" substr(path, length(home) + 1)
-          else name = path
-          if (branch == "detached" && (path in archivedwith)) branch = archivedwith[path]
-          split(branch == "detached" ? "" : date[branch], d, "\t")
-          printf "%d\t%s\t%s\t\033[33m%s\033[0m \033[1m%s\033[0m%s \033[32m%s\033[0m \033[2m%s\033[0m\n", \
-            d[1], path, (locked ? "A" : "-"), (locked ? "A" : " "), name, \
-            (branch == name ? "" : " \033[36m[" branch "]\033[0m"), d[2], reason
-        }
-        FILENAME == ARGV[1] { split($0, f, "\t"); date[f[1]] = f[2] "\t" f[3]; next }
-        FILENAME == ARGV[2] {
-          k = $0; sub(/ .*/, "", k); sub(/^archive\./, "", k); sub(/\.worktree$/, "", k)
-          p = $0; sub(/^[^ ]* /, "", p); archivedwith[p] = k; next
-        }
-        /^worktree / { emit(); path = substr($0, 10); branch = ""; bare = locked = 0; reason = ""; next }
-        /^branch /   { branch = substr($0, 19); next }
-        /^detached/  { branch = "detached"; next }
-        /^bare/      { bare = 1; next }
-        /^locked/    { locked = 1; reason = substr($0, 8); next }
-        END { emit() }
-      ' <(git for-each-ref --format=$'%(refname:lstrip=2)\t%(committerdate:unix)\t%(committerdate:relative)' refs/heads refs/archive) \
-        <(git config --get-regexp '^archive\..*\.worktree$') \
-        <(git worktree list --porcelain) |
-        sort -t$'\t' -k1,1nr | cut -f2-
-    }
     case "$1" in
       # The key legends are the pickers' FZF_LEGEND, wrapped by fzf-legend,
       # not header lines here.
-      active-branches|archived-branches|all-branches)
-        branches "${1%-branches}"
+      # Branches and worktrees in a view (active, archived or all), with
+      # their archived ones: git pair list (roumail/worktools). Rows are
+      # key \t mark \t the row shown; MINE limits branches to yours.
+      active-branches|archived-branches|all-branches|active-worktrees|archived-worktrees|all-worktrees)
+        git pair list "$1"
         ;;
       hashes)
         hashes
@@ -206,9 +93,6 @@ if [[ $1 == --list ]]; then
         ;;
       all-refs)
         refs
-        ;;
-      active-worktrees|archived-worktrees|all-worktrees)
-        worktrees "${1%-worktrees}"
         ;;
       *) exit 1 ;;
     esac
