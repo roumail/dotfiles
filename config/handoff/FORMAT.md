@@ -4,8 +4,9 @@ This document defines what a handoff is and how to write one. It is part of ever
 whoever (or whatever) reads the PDF knows the rules it was written under and can update it.
 
 A handoff lets someone with no context take over a piece of work: what it is, where it stands,
-how it got there, and what comes next. It is a folder of markdown files, rendered to one PDF by
-`handoff build`.
+how it got there, and what comes next. It is a folder of markdown files; the folder is the
+handoff. Rendering it to one PDF with `handoff build` is a separate, optional step, for when it
+has to be sent or read somewhere else.
 
 ## A record of decisions, not a snapshot
 
@@ -70,7 +71,7 @@ The section a reader goes to first. Short, and written so it holds until the nex
   "3 of 5 tests pass at `abc123`".
 - **Open questions**: a table of Question, Who decides, Blocks. "None." when there are none.
 - **Resuming**: the commands to get back to a working state (the worktree, the branch by name,
-  the tests, rebuilding the PDF), in a code block.
+  the tests), in a code block.
 
 ### Phases
 
@@ -121,7 +122,9 @@ If nothing was decided, leave it alone, date included.
 2. Update Status (the date, the phase, where it stands, the open questions) and Phases.
 3. If the decision replaced another, change the README and topic files so they state only the new
    one; the old one lives in the log.
-4. Rebuild the PDF.
+
+Updating a handoff does not rebuild its PDF. A PDF is a copy of the folder at the time it was
+built; build a new one when it is needed.
 
 ## The PDF
 

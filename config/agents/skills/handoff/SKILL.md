@@ -1,9 +1,12 @@
 ---
 name: handoff
-description: Write a handoff, a folder of markdown files rendered to one PDF with the handoff command, so someone with no context can take over a piece of work. Use when the user asks for a handoff, a handover, or to write up where some work stands for someone else to pick up. Not for a PR description or a commit message.
+description: Write or update a handoff, a folder of markdown files in the handoff store, so someone with no context can take over a piece of work. Use when the user asks for a handoff, a handover, or to write up where some work stands for someone else to pick up. Writes the markdown only; rendering it to a PDF is the handoff-pdf skill. Not for a PR description or a commit message.
 ---
 
 # Write a handoff
+
+This skill writes the markdown and stops there. It does not build a PDF: that
+is the `handoff-pdf` skill, used only when the user asks for one.
 
 The format is defined in `~/.config/handoff/FORMAT.md`: read it in full before
 writing anything, and follow it over anything you remember about it. A
@@ -36,17 +39,15 @@ writing anything, and follow it over anything you remember about it. A
    command can tell you.
 4. Replace every `TODO(handoff)`, and add topic files as FORMAT.md describes.
    Mark what you read but did not run.
-5. Build it, and fix every error and placeholder warning it reports:
-   ```sh
-   handoff build <name>
-   ```
-6. Tell the user the PDF's path, and list anything you could not establish
-   (an owner, a decision) so they can fill it in.
+5. Check it: no `TODO(handoff)` left (`grep -rn 'TODO(handoff)' <folder>`),
+   every file listed in the README's Contents, and every relative link
+   pointing at a file in the folder and a heading that exists.
+6. Tell the user the folder's path, and list anything you could not establish
+   (an owner, a decision) so they can fill it in. Don't build the PDF unless
+   they ask; if they do, follow the `handoff-pdf` skill.
 
 ## Conventions
 
 - Don't commit or push the handoff unless asked; the git rules apply as usual.
 - Don't edit `~/.config/handoff` to change the format: it is the dotfiles'
   `config/handoff`. For one handoff, put a `FORMAT.md` in its folder.
-- `handoff` needs pandoc and xelatex. If either is missing, say so and stop;
-  don't render another way.
