@@ -281,4 +281,149 @@ check 0 0 "$(grep '^archived=' store/misc/$today-loose/.handoff)" "archived=$tod
 out=$(cd repo && "$handoff" scope -t misc/$today-loose app/celery.py 2>&1) && st=0 || st=$?
 check $st 1 "$out" "handoff: thing/$today-loose already exists; scope it by name to add to it"
 
+# Errors, each before anything changes
+out=$("$handoff" init 2>&1) && st=0 || st=$?
+check $st 1 "$out" 'handoff: usage: handoff init <name>'
+out=$(HANDOFF_TEMPLATE_DIR=$tmp/none "$handoff" init x 2>&1) && st=0 || st=$?
+check $st 1 "$out" "handoff: no template in $tmp/none (run the dotfiles' install.sh)"
+out=$("$handoff" unarchive 2>&1) && st=0 || st=$?
+check $st 1 "$out" 'handoff: usage: handoff unarchive <name>'
+for cmd in archive unarchive build; do
+  out=$("$handoff" $cmd nope 2>&1) && st=0 || st=$?
+  check $st 1 "$out" "handoff: no handoff nope in misc (handoff list -a shows every project's)"
+done
+out=$("$handoff" edit thing/nope 2>&1) && st=0 || st=$?
+check $st 1 "$out" 'handoff: no folder or handoff thing/nope'
+mkdir store/misc/2026-01-01-dup store/misc/2026-01-02-dup
+out=$("$handoff" edit dup 2>&1) && st=0 || st=$?
+check $st 1 "$out" 'handoff: several handoffs dup in misc; pass one: 2026-01-01-dup 2026-01-02-dup'
+rm -r store/misc/2026-01-0?-dup
+# A README without a title lists as -
+mkdir store/thing/2026-01-03-untitled
+print 'No heading.' >store/thing/2026-01-03-untitled/README.md
+check 0 0 "$(cd repo && "$handoff" list | grep untitled)" $'thing/2026-01-03-untitled\t-\t-\t-'
+rm -r store/thing/2026-01-03-untitled
+# An editor that fails fails edit
+out=$(cd repo && EDITOR=false "$handoff" edit retry-logic 2>&1) && st=0 || st=$?
+check $st 1 "$out" ''
+
+# import: what it can't take; a folder's README.md stays; a name that is only "handoff"
+mkdir old/empty-dir old/kept
+print x >old/notes.txt
+print '# Kept' >old/kept/README.md
+print '# Other' >old/kept/other.md
+print '# Plain' >old/HANDOFF.md
+out=$(cd repo && "$handoff" import 2>&1) && st=0 || st=$?
+check $st 1 "$out" 'handoff: usage: handoff import <file|dir>...'
+out=$(cd repo && "$handoff" import ../old/empty-dir ../old/notes.txt 2>&1) && st=0 || st=$?
+check $st 1 "$out" 'handoff: nothing imported:
+  ../old/empty-dir: no README.md, nor a single other .md file to use
+  ../old/notes.txt: not a .md file or a folder'
+out=$(cd repo && "$handoff" import ../old/kept ../old/HANDOFF.md 2>&1) && st=0 || st=$?
+check $st 0 "$out" "handoff: imported $tmp/old/kept as thing/$today-kept
+handoff: imported $tmp/old/HANDOFF.md as thing/$today-handoff"
+check 0 0 "$(LC_ALL=C ls -A store/thing/$today-kept)" $'.handoff\nREADME.md\nother.md'
+
+# scope: bad flags; -- before paths; the repository's top is ./
+for args in -t -x; do
+  out=$(cd repo && "$handoff" scope $args 2>&1) && st=0 || st=$?
+  check $st 1 "$out" 'handoff: usage: handoff scope [-t handoff] [-p note] [path...]'
+done
+out=$(cd repo && "$handoff" scope -t retry-logic -- . 2>&1 >/dev/null) && st=0 || st=$?
+check $st 0 "$out" "handoff: scoped thing/$today-retry-logic: 1 path; ask the agent to refresh it"
+check 0 0 "$(tail -1 store/thing/$today-retry-logic/.scope)" '- ./'
+
+# build: without pandoc or xelatex; no README; no FORMAT.md; a file without a
+# title; a LaTeX error (a typo in a formula) is LaTeX's to say; links to README.md and FORMAT.md are fine
+mkdir nothing onlypandoc noreadme noh1 latex
+ln -s ${commands[pandoc]} onlypandoc/pandoc
+out=$(PATH=$tmp/nothing "$handoff" build done 2>&1) && st=0 || st=$?
+check $st 1 "$out" 'handoff: pandoc not found'
+out=$(PATH=$tmp/onlypandoc "$handoff" build done 2>&1) && st=0 || st=$?
+check $st 1 "$out" 'handoff: xelatex not found'
+out=$("$handoff" build noreadme 2>&1) && st=0 || st=$?
+check $st 1 "$out" "handoff: no README.md in $tmp/noreadme"
+out=$(HANDOFF_TEMPLATE_DIR=$tmp/none "$handoff" build done 2>&1) && st=0 || st=$?
+check $st 1 "$out" 'handoff: no FORMAT.md'
+print '# Titled\n\nSee [this](README.md) and [the format](FORMAT.md).' >noh1/README.md
+print 'No title.' >noh1/extra.md
+out=$("$handoff" build noh1 2>&1) && st=0 || st=$?
+check $st 1 "$out" 'handoff: extra.md has no H1'
+rm noh1/extra.md
+out=$("$handoff" build noh1 2>&1) && st=0 || st=$?
+check $st 0 "$out" "handoff: wrote $tmp/noh1/noh1.pdf"
+print '# Broken\n\nA formula with a typo: $\\undefinedcommand$.' >latex/README.md
+out=$("$handoff" build latex 2>&1) && st=0 || st=$?
+check $st 1 "$(print -r -- $out | grep -c 'Undefined control sequence')" 1
+
+# Picking: without fzf; with nothing to pick. A stand-in for fzf logs its
+# arguments and picks the input lines matching $FZF_PICK ($FZF_PICK_PATHS in
+# the path picker); nothing to pick is a cancel
+out=$(PATH=$tmp/nothing "$handoff" edit 2>&1) && st=0 || st=$?
+check $st 1 "$out" 'handoff: no name given, and fzf not found to pick one'
+mkdir fakebin
+cat >fakebin/fzf <<'EOF'
+#!/bin/zsh
+print -rl -- '--- fzf' "$@" >>$FZF_LOG
+pick=$FZF_PICK
+for a; do [[ $a == 'paths> ' ]] && pick=$FZF_PICK_PATHS; done
+[[ -n $pick ]] || exit 130
+grep -E -- "$pick"
+EOF
+chmod +x fakebin/fzf
+export FZF_LOG=$tmp/fzf.log
+path=($tmp/fakebin $path)
+out=$(HANDOFF_DIR=$tmp/nostore "$handoff" edit 2>&1) && st=0 || st=$?
+check $st 1 "$out" 'handoff: no handoffs yet (handoff init or handoff import starts one)'
+# A project with none starts on every project's; cancelling opens nothing
+git init -q other-repo
+: >fzf.log
+out=$(cd other-repo && FZF_PICK=retry-logic "$handoff" edit 2>&1) && st=0 || st=$?
+check $st 0 "$out" "$tmp/store/thing/$today-retry-logic/README.md"
+check 0 0 "$(grep -A1 -x -- --prompt fzf.log)" $'--prompt\nactive+every> '
+out=$(cd repo && FZF_PICK= "$handoff" edit 2>&1) && st=0 || st=$?
+check $st 0 "$out" ''
+
+# On a terminal (zsh's zpty): term runs a command on one, typing $2 at the
+# note prompt, and prints what the terminal showed
+zmodload zsh/zpty
+term() {
+  local got all=
+  zpty -e t "$1; print -n '<done>'"
+  if (( $# > 1 )); then
+    zpty -r t got '*Enter skips\): '
+    all+=$got
+    zpty -w t "$2"
+  fi
+  zpty -r t got '*<done>'
+  all+=$got
+  zpty -d t
+  print -r -- "${${all//$'\r'}%<done>}"
+}
+# list aligns its columns
+check 0 0 "$(term "cd repo && $handoff list")" "$(cd repo && "$handoff" list | column -t -s $'\t')"
+# scope with nothing given asks for each: the handoff (always shown), the paths, the note
+: >fzf.log
+out=$(term "cd repo && FZF_PICK=retry-logic FZF_PICK_PATHS='^app/tasks/\$|celery' $handoff scope" 'Is the retry still there?')
+check 0 0 "$out" "Note for these paths (Enter skips): Is the retry still there?
+handoff: scoped thing/$today-retry-logic: 2 paths and a note; ask the agent to refresh it
+$tmp/store/thing/$today-retry-logic"
+check 0 0 "$(tail -5 store/thing/$today-retry-logic/.scope)" "## $today
+Is the retry still there?
+
+- app/celery.py
+- app/tasks/"
+check 0 0 "$(grep -c -x -e --no-select-1 -e 'The handoff to scope' -e "Paths for thing/$today-retry-logic (TAB selects)" fzf.log)" 3
+# FIXME: paths picked from a subdirectory are still the repository's. It
+# types an empty answer at the note prompt, and term fails then (see below).
+# out=$(term "cd repo/app/tasks && FZF_PICK=retry-logic FZF_PICK_PATHS='^app/celery' $handoff scope 2>/dev/null" '')
+# check 0 0 "$(tail -1 store/thing/$today-retry-logic/.scope)" '- app/celery.py'
+# FIXME: no paths and no note is nothing. Like the case above, it types an
+# empty answer at the note prompt, and term then fails (zpty -w with '');
+# writing it with -n plus a newline hangs instead.
+# out=$(term "cd repo && FZF_PICK=retry-logic FZF_PICK_PATHS= $handoff scope; print status \$?" '')
+# check 0 0 "$out" "Note for these paths (Enter skips): 
+# handoff: nothing to record: give paths or a note (-p)
+# status 1"
+
 print 'all passed'
