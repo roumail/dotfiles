@@ -16,7 +16,8 @@ writing anything, and follow it over anything you remember about it. A
 
 1. Look for a handoff on the same work first: `handoff list` lists this
    repository's, from every worktree, with the branch each was started on
-   and its title (`handoff list -a`: every repository's). An entry `<repo>/<folder>` is
+   and its title (`handoff list -a`: every repository's; `handoff list all`
+   adds the archived ones, marked `A`). An entry `<repo>/<folder>` is
    the folder `${HANDOFF_DIR:-~/.local/share/handoffs}/<repo>/<folder>`.
 2. To update a handoff that exists, first check that something was decided
    since its latest log entry in `history.md` (FORMAT.md's "Updating a
