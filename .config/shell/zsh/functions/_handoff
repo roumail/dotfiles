@@ -1,6 +1,6 @@
 #compdef handoff
 # Subcommands from `handoff help`; then this project's handoffs from
-# `handoff list`, with their titles; folders only once the word is a path
+# `handoff list` (archived ones for unarchive), with their titles; folders only once the word is a path
 # (has a /, or starts with . or ~), so the handoffs aren't lost among them.
 local -a entries
 local line
@@ -10,10 +10,13 @@ if (( CURRENT == 2 )); then
 fi
 (( CURRENT == 3 )) || return 1
 case $words[2] in
-  list) _values option '-a[every project'"'"'s handoffs]' ;;
+  list)
+    _values option '-a[every project'"'"'s handoffs]' 'active[not archived (the default)]' \
+      'archived[archived ones]' 'all[active and archived]' ;;
   init) _message 'topic, or a path with a /' ;;
-  edit | build)
-    for line in "${(@f)$(command handoff list 2>/dev/null)}"; do
+  edit | build | archive | unarchive)
+    # unarchive: the archived ones, described by their reason (the last field)
+    for line in "${(@f)$(command handoff list ${${words[2]:#unarchive}:+active}${${(M)words[2]:#unarchive}:+archived} 2>/dev/null)}"; do
       [[ -n $line ]] && entries+=("${${line%%$'\t'*}#*/}:${line##*$'\t'}")
     done
     if [[ $PREFIX == */* || $PREFIX == [.~]* ]]; then
