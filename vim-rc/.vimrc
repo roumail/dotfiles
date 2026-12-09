@@ -106,6 +106,9 @@ Plug 'vimoured/vim-lists'
 " The format review comments are saved in (fugitive-extras' :CommentsSave, and
 " the agent's #agent_comments)
 Plug 'vimoured/vim-review'
+" Review marks, TODO(review[:topic]) comments in the code: ]r / [r move
+" between them, <leader>cm adds one, :ReviewMarks [topic] lists them
+Plug 'vimoured/review-marks'
 Plug 'vimoured/fugitive-extras'
 Plug 'vimoured/gh-extras'
 Plug 'vimoured/vim-prompts'
