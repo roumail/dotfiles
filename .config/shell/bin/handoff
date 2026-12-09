@@ -291,6 +291,10 @@ cmd_scope() {
 
   # The input first: nothing is touched unless all of it is good
   in_git || die "scope needs a git repository: paths are recorded relative to it"
+  # A <repo>wt/ layout's root is a repository but no worktree
+  [ "$(git rev-parse --is-inside-work-tree)" = true ] ||
+    die "scope runs inside a worktree, and this is none; cd into one of:
+$(git worktree list --porcelain | awk '/^worktree / { p = substr($0, 10) } /^bare$/ { p = "" } /^$/ { if (p != "") print "  " p; p = "" } END { if (p != "") print "  " p }')"
   local top
   top=$(cd "$(git rev-parse --show-toplevel)" && pwd -P)
   check_paths() {
