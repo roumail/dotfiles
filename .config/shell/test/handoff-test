@@ -1,10 +1,10 @@
 #!/bin/zsh
-# Tests handoff with the dotfiles' format and template, in a throwaway directory:
-# bin/handoff, or with HANDOFF_BIN set, that folder's (such as a worktools build).
+# Tests handoff (from roumail/worktools: $HANDOFF_BIN's, else the one on PATH)
+# with the dotfiles' format and template, in a throwaway directory.
 # Needs pandoc, xelatex (with attachfile2), and pdftotext and pdfdetach (poppler).
 set -e
 shell=${0:A:h:h}
-handoff=${${HANDOFF_BIN:+${HANDOFF_BIN:A}/handoff}:-$shell/bin/handoff}
+handoff=${${HANDOFF_BIN:+${HANDOFF_BIN:A}/handoff}:-${commands[handoff]}}
 export HANDOFF_TEMPLATE_DIR=${0:A:h:h:h:h}/config/handoff
 for tool in pandoc xelatex pdftotext pdfdetach; do
   command -v $tool >/dev/null || { print -r -- "missing $tool"; exit 1; }
@@ -404,11 +404,12 @@ check $st 0 "$out" ''
 zmodload zsh/zpty
 term() {
   local got all=
-  zpty -e t "$1; print -n '<done>'"
+  # A fork of this shell: without set -e, so a command that fails still ends in <done>
+  zpty -e t "setopt no_err_exit; $1; print -n '<done>'"
   if (( $# > 1 )); then
     zpty -r t got '*Enter skips\): '
     all+=$got
-    zpty -w t "$2"
+    zpty -w -n t "$2"$'\n'  # with the newline itself: zpty -w fails on an empty answer
   fi
   zpty -r t got '*<done>'
   all+=$got
@@ -429,16 +430,13 @@ Is the retry still there?
 - app/celery.py
 - app/tasks/"
 check 0 0 "$(grep -c -x -e --no-select-1 -e 'The handoff to scope' -e "Paths for thing/$today-retry-logic (TAB selects)" fzf.log)" 3
-# FIXME: paths picked from a subdirectory are still the repository's. It
-# types an empty answer at the note prompt, and term fails then (see below).
-# out=$(term "cd repo/app/tasks && FZF_PICK=retry-logic FZF_PICK_PATHS='^app/celery' $handoff scope 2>/dev/null" '')
-# check 0 0 "$(tail -1 store/thing/$today-retry-logic/.scope)" '- app/celery.py'
-# FIXME: no paths and no note is nothing. Like the case above, it types an
-# empty answer at the note prompt, and term then fails (zpty -w with '');
-# writing it with -n plus a newline hangs instead.
-# out=$(term "cd repo && FZF_PICK=retry-logic FZF_PICK_PATHS= $handoff scope; print status \$?" '')
-# check 0 0 "$out" "Note for these paths (Enter skips): 
-# handoff: nothing to record: give paths or a note (-p)
-# status 1"
+# Paths picked from a subdirectory are still the repository's
+out=$(term "cd repo/app/tasks && FZF_PICK=retry-logic FZF_PICK_PATHS='^app/celery' $handoff scope 2>/dev/null" '')
+check 0 0 "$(tail -1 store/thing/$today-retry-logic/.scope)" '- app/celery.py'
+# No paths and no note is nothing
+out=$(term "cd repo && FZF_PICK=retry-logic FZF_PICK_PATHS= $handoff scope; print status \$?" '')
+check 0 0 "$out" "Note for these paths (Enter skips): 
+handoff: nothing to record: give paths or a note (-p)
+status 1"
 
 print 'all passed'
