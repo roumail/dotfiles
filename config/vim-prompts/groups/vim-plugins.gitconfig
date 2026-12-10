@@ -1,0 +1,4 @@
+# The vim-plugins group: include it for the folder of plugin checkouts, from
+# ~/.gitconfig.local, since that folder is this machine's.
+[vim-prompts]
+	rules = ~/.config/vim-prompts/groups/vim-plugins.md

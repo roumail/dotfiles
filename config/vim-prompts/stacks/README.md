@@ -8,6 +8,7 @@ in the order git config reads them:
 | base | `../task-rules/`, `../personas/` | How I work in any language: testing, style, review, comments | every repo (`~/.gitconfig.local`) |
 | stack | `stacks/<stack>/` | One ecosystem's way of doing what base says: its test framework, its environment, personas only it can run | per repo or group, by including `stack.gitconfig` |
 | local | `../local/`, never committed | My own setup for a stack: shell aliases, paths on this machine | with the stack: its `stack.gitconfig` names `local/` too |
+| group | `../groups/<group>.gitconfig` and its rules | What holds in one folder of repositories on this machine: where to work, what is already decided | `~/.gitconfig.local`, by an `includeIf` for the folder |
 | repo | the repo's config | What this repo is, and how to run its tests here | that repo |
 
 Base and stacks are opinionated but never personal: someone else could take
