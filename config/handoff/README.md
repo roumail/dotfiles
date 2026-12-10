@@ -8,7 +8,8 @@ goes in one; every PDF carries it.
   new handoff. install.sh links this folder to `~/.config/handoff`
   (`$HANDOFF_TEMPLATE_DIR` points `handoff` elsewhere).
 - `handoff` (from roumail/worktools, which `install.sh` installs): `init`, `import`, `list`, `edit`,
-  `scope`, `archive`, `unarchive`, `build`. `handoff help` says more; zsh completes the commands with their
+  `scope`, `archive`, `unarchive`, `build`. On its own, `handoff` goes to the
+  store (a shell function, `.config/shell/common/functions.sh`). `handoff help` says more; zsh completes the commands with their
   help, and handoff names with their titles
   (`.config/shell/zsh/functions/_handoff`).
 - The agents' skills: `handoff` (`config/agents/skills/handoff`) writes or
@@ -44,6 +45,7 @@ handoffs stay under the old name (`handoff list -a`, `handoff edit
 <old>/<folder>`).
 
 ```sh
+handoff                          # cd to the store ($HANDOFF_DIR); `handoff help` for the commands
 handoff init auth-retry          # ~/.local/share/handoffs/<repo>/2026-12-05-auth-retry
 handoff list                     # this repository's, newest first: entry, A or -, branch, title
 handoff edit auth-retry          # by topic, folder, or <repo>/<folder>; no name: fzf
