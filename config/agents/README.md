@@ -97,6 +97,7 @@ machines that name the directory as `vim-prompts.task-rules`:
 | `personas/` | `/draft`, `/review`, `/challenge`, `/tests`, `/migrations` | `~/.gitconfig.local`, as above |
 | `stacks/python/` | pytest, the virtualenv, and `/dead-code` and `/schema`; `/draft`, `/review` and `/tests` with them | each Python repo's config ([stacks](../vim-prompts/stacks/README.md)) |
 | `local/` | My own setup for a stack (`python-local.md`), unpacked from the stack's example, never committed | the stack's `stack.gitconfig` |
+| `groups/vim-plugins.md` | Working on my Vim plugins: their checkouts, not vim-plug's clones | `~/.gitconfig.local`, by an `includeIf` for the plugins' folder ([stacks](../vim-prompts/stacks/README.md)) |
 
 Nothing in `task-rules/` or `personas/` is named in the dotfiles' `.gitconfig`,
 so neither follows you to every machine. A machine names them in
