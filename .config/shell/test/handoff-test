@@ -371,6 +371,36 @@ print '# Broken\n\nA formula with a typo: $\\undefinedcommand$.' >latex/README.m
 out=$("$handoff" build latex 2>&1) && st=0 || st=$?
 check $st 1 "$([[ -n $out && ! -e latex/latex.pdf ]] && print 'pandoc said why, no PDF')" 'pandoc said why, no PDF'
 
+# A table wider than the page wraps inside the margins: many columns of code
+# (paths and commands break at / . _ - = :), long prose and a URL, and more long
+# words than fit even in a small font (they hyphenate). A narrow table is left as it is.
+mkdir wide
+cat >wide/README.md <<'EOF'
+# Wide tables
+
+| Option | Path | Command | Status | Owner | Blocks | Decided |
+|---|---|---|---|---|---|---|
+| A | `internal/handoff/build.go` | `go build -cover -coverpkg=./... ./cmd/...` | open | us | release | no |
+| B | `.config/shell/test/handoff-test` | `HANDOFF_BIN=$RUNNER_TEMP/bin zsh handoff-test` | done | them | nothing | yes |
+
+| Question | Who decides | Blocks |
+|---|---|---|
+| Should the build split tables whose cells hold long prose across pages, or shrink them to fit the text width so nothing is lost at the right margin? | The user, after looking at a rendered PDF of a real handoff | The release of the build change and the field test on the new PC |
+| https://github.com/roumail/worktools/blob/main/internal/handoff/build.go#L120-L180 | Nobody | Nothing |
+
+| Alpha | Bravo | Charlie | Delta | Echo | Foxtrot | Golf | Hotel | India | Juliet |
+|---|---|---|---|---|---|---|---|---|---|
+| implementation | configuration | authentication | serialization | documentation | parallelization | internationalisation | synchronization | characteristically | incomprehensibilities |
+
+| a | b |
+|---|---|
+| one | two |
+EOF
+out=$("$handoff" build wide 2>&1) && st=0 || st=$?
+check $st 0 "$out" "handoff: wrote $tmp/wide/wide.pdf"
+# Words past the right margin (2cm); justified text's punctuation reaches 2pt past it
+check 0 0 "$(pdftotext -bbox wide/wide.pdf - | awk -F'"' '/<page /{right=$2-56.7+5} /<word / && $6>right' | sed 's/<[^>]*>//g')" ''
+
 # Picking: without fzf; with nothing to pick. A stand-in for fzf logs its
 # arguments and picks the input lines matching $FZF_PICK ($FZF_PICK_PATHS in
 # the path picker); nothing to pick is a cancel

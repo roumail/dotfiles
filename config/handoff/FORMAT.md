@@ -132,6 +132,8 @@ built; build a new one when it is needed.
 commit on the title page and this document as the last chapter. The sources, including this
 document, are embedded in the PDF as file attachments (listed after the last chapter), so the PDF
 alone is enough to recreate the folder (`pdfdetach -saveall <file>.pdf`).
+A table wider than the page wraps to fit it, in a smaller font when its words alone are too
+wide, so a table can have the columns its content needs.
 
 `handoff init <topic>` creates `<yyyy-mm-dd>-<topic>` with a README and `history.md` from the
 template, in the store under the repository's name, so every worktree of a repository finds
