@@ -29,6 +29,7 @@ check() {
 }
 
 push() { git push -q "$@" 2>&1 }
+done='Do them or delete them (:ReviewMarks lists them), commit, and push again.'
 commit() { git add -A && git commit -qm "$1" }
 
 # Code without marks pushes
@@ -43,22 +44,31 @@ mkdir src
 print -l '' "// ${m}): name" >src/new.js
 commit two
 out=$(push origin main) && st=0 || st=$?
-check $st 1 "${out%%$'\n'error:*}" "review-marks: the code pushed has review marks; do them and delete them first:
-main: a.py:2:# ${m}:retry): back off
-main: src/new.js:2:// ${m}): name"
+check $st 1 "${out%%$'\n'error:*}" "review-marks (pre-push hook, $hook):
+push refused: the code in main has 2 review marks
+  a.py:2: # ${m}:retry): back off
+  src/new.js:2: // ${m}): name
+$done"
 check 0 0 "$(git -C ../remote.git log --format=%s main)" one
 
 # Each ref pushed is checked: a new branch and a tag too
 git switch -qc feature
 out=$(push origin feature main) && st=0 || st=$?
-check $st 1 "${out%%$'\n'error:*}" "review-marks: the code pushed has review marks; do them and delete them first:
-main: a.py:2:# ${m}:retry): back off
-main: src/new.js:2:// ${m}): name
-feature: a.py:2:# ${m}:retry): back off
-feature: src/new.js:2:// ${m}): name"
+check $st 1 "${out%%$'\n'error:*}" "review-marks (pre-push hook, $hook):
+push refused: the code in main has 2 review marks
+  a.py:2: # ${m}:retry): back off
+  src/new.js:2: // ${m}): name
+push refused: the code in feature has 2 review marks
+  a.py:2: # ${m}:retry): back off
+  src/new.js:2: // ${m}): name
+$done"
 git tag v1
 out=$(push origin v1) && st=0 || st=$?
-check $st 1 "$(print -r -- $out | sed -n 2p)" "v1: a.py:2:# ${m}:retry): back off"
+check $st 1 "$(print -r -- $out | sed -n 2p)" "push refused: the code in v1 has 2 review marks"
+
+# A commit pushed by its hash is named by it, and where it was going
+out=$(push origin "$(git rev-parse HEAD):refs/heads/byhash") && st=0 || st=$?
+check $st 1 "$(print -r -- $out | sed -n 2p)" "push refused: the code in $(git rev-parse --short HEAD) (to byhash) has 2 review marks"
 
 # Words like the marker aren't marks
 print -l 'a' "# ${m} x): no" "# TODO(reviewer): no" 'b' >a.py
@@ -78,6 +88,11 @@ print -r -- "# ${m}): kept" >>a.py
 commit four
 out=$(push origin :feature) && st=0 || st=$?
 check $st 0 "$out" ''
+
+# One mark
+out=$(push origin feature) && st=0 || st=$?
+check $st 1 "$(print -r -- $out | sed -n 2,3p)" "push refused: the code in feature has 1 review mark
+  a.py:5: # ${m}): kept"
 
 # Off in a repository
 git config hook.review-marks.enabled false
