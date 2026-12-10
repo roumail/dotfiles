@@ -14,6 +14,8 @@ trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 export HANDOFF_DIR=$tmp/store
 today=$(date +%F)
+# The format a handoff is written to: FORMAT.md's sha256, its first 12 digits
+format=$(shasum -a 256 $HANDOFF_TEMPLATE_DIR/FORMAT.md | cut -c1-12)
 
 check() {
   [[ $1 == "$2" && $3 == "$4" ]] && return
@@ -133,7 +135,7 @@ g -C repo worktree add -q -b feat ../repo-feat
 mkdir -p repo-feat/sub
 out=$(cd repo-feat/sub && "$handoff" init auth 2>&1) && st=0 || st=$?
 check $st 0 "$out" "handoff: created $tmp/store/repo/$today-auth; replace every TODO(handoff), then run: handoff build $today-auth"
-check 0 0 "$(<store/repo/$today-auth/.handoff)" $'project=repo\nworktree='"${tmp:A}"$'/repo-feat\nbranch=feat\ndir=sub/\ncreated='"$today"
+check 0 0 "$(<store/repo/$today-auth/.handoff)" $'project=repo\nworktree='"${tmp:A}"$'/repo-feat\nbranch=feat\ndir=sub/\ncreated='"$today"$'\nformat='"$format"
 (cd repo && "$handoff" init "2026-01-02-old" >/dev/null)
 
 # Newest first: the entry, - (A when archived), the branch it was started on, its title
@@ -207,7 +209,8 @@ g -C repo remote add origin git@github.com:someone/thing.git
 check 0 0 "$(ls store/thing)" "$today-x"
 
 # import: loose handoffs, files or folders, become this project's entries, dated
-# today, the topic from the name without handoff/handover; the originals stay
+# today, the topic from the name without handoff/handover; the originals stay.
+# Their format is unknown: no format= stamp
 mkdir -p old/patches-dir
 print '# Handoff: retry' >old/handoff_retry_logic.md
 print '# Cache' >old/active-cache-handover.md
@@ -219,14 +222,14 @@ handoff: imported $tmp/old/active-cache-handover.md as thing/$today-active-cache
 handoff: imported $tmp/old/patches-dir as thing/$today-patches-dir"
 check 0 0 "$(<store/thing/$today-retry-logic/README.md)" '# Handoff: retry'
 check 0 0 "$(LC_ALL=C ls -A store/thing/$today-patches-dir)" $'.handoff\n0001-fix.patch\nREADME.md'
-check 0 0 "$(grep '^from=' store/thing/$today-retry-logic/.handoff)" "from=$tmp/old/handoff_retry_logic.md"
+check 0 0 "$(grep -E '^(from|format)=' store/thing/$today-retry-logic/.handoff)" "from=$tmp/old/handoff_retry_logic.md"
 check 0 0 "$(LC_ALL=C ls -A old old/patches-dir)" $'old:\nactive-cache-handover.md\nhandoff_retry_logic.md\npatches-dir\n\nold/patches-dir:\n0001-fix.patch\nHANDOFF.md'
 # Every source is checked first: one bad one, and nothing is imported
 print '# New' >old/new.md
 out=$(cd repo && "$handoff" import ../old/new.md ../old/active-cache-handover.md ../old/nope.md 2>&1) && st=0 || st=$?
 check $st 1 "$out" "handoff: nothing imported:
   ../old/active-cache-handover.md: thing/$today-active-cache already exists
-  ../old/nope.md: no such file or folder"
+  ../old/nope.md: no such file, folder or handoff"
 check 0 0 "$(ls store/thing | grep -c new)" 0
 
 # scope: paths, as arguments or else on stdin, and a note (-p) are added to the
@@ -281,7 +284,8 @@ out=$(cd repo && "$handoff" scope -t misc/$today-loose app/celery.py 2>$tmp/err)
 check $st 0 "$out" "$tmp/store/thing/$today-loose"
 check 0 0 "$(<$tmp/err)" "handoff: copied misc/$today-loose to thing/$today-loose
 handoff: scoped thing/$today-loose: 1 path; ask the agent to refresh it"
-check 0 0 "$(grep -E '^(project|from|archived)=' store/thing/$today-loose/.handoff)" "project=thing
+check 0 0 "$(grep -E '^(project|format|from|archived)=' store/thing/$today-loose/.handoff)" "project=thing
+format=$format
 from=misc/$today-loose"
 check 0 0 "$(grep -c '^archived=' store/misc/$today-loose/.handoff)" 0
 out=$(cd repo && "$handoff" scope -t misc/$today-loose app/celery.py 2>&1) && st=0 || st=$?
@@ -293,11 +297,32 @@ check $st 0 "$out" "handoff: copied misc/$today-loose to second/$today-loose
 handoff: scoped second/$today-loose: a note; ask the agent to refresh it
 $tmp/store/second/$today-loose"
 
+# import copies other projects' handoffs as scope does, several at once and with
+# loose files: the format they were written to stays, their .scope and PDF don't
+git init -q third
+touch store/second/$today-loose/$today-loose.pdf
+out=$(cd third && "$handoff" import second/$today-loose repo/2026-01-02-old ../old/new.md 2>&1) && st=0 || st=$?
+check $st 0 "$out" "handoff: imported second/$today-loose as third/$today-loose
+handoff: imported repo/2026-01-02-old as third/$today-old
+handoff: imported $tmp/old/new.md as third/$today-new"
+check 0 0 "$(LC_ALL=C ls -A store/third/$today-loose)" $'.handoff\nREADME.md\nhistory.md'
+check 0 0 "$(grep -E '^(project|format|from)=' store/third/$today-loose/.handoff)" "project=third
+format=$format
+from=second/$today-loose"
+# This project's own, by entry or by path, is already here
+out=$(cd third && "$handoff" import third/$today-old $tmp/store/third/$today-new 2>&1) && st=0 || st=$?
+check $st 1 "$out" "handoff: nothing imported:
+  third/$today-old: already this project's
+  third/$today-new: already this project's"
+
 # Errors, each before anything changes
 out=$("$handoff" init 2>&1) && st=0 || st=$?
 check $st 1 "$out" 'handoff: usage: handoff init <name>'
 out=$(HANDOFF_TEMPLATE_DIR=$tmp/none "$handoff" init x 2>&1) && st=0 || st=$?
-check $st 1 "$out" "handoff: no template in $tmp/none (run the dotfiles' install.sh)"
+check $st 1 "$out" "handoff: no format or template in $tmp/none (run the dotfiles' install.sh)"
+mkdir noformat && cp -R $HANDOFF_TEMPLATE_DIR/template noformat/
+out=$(HANDOFF_TEMPLATE_DIR=$tmp/noformat "$handoff" init x 2>&1) && st=0 || st=$?
+check $st 1 "$out" "handoff: no format or template in $tmp/noformat (run the dotfiles' install.sh)"
 out=$("$handoff" unarchive 2>&1) && st=0 || st=$?
 check $st 1 "$out" 'handoff: usage: handoff unarchive <name>'
 for cmd in archive unarchive build; do
@@ -326,7 +351,7 @@ print '# Kept' >old/kept/README.md
 print '# Other' >old/kept/other.md
 print '# Plain' >old/HANDOFF.md
 out=$(cd repo && "$handoff" import 2>&1) && st=0 || st=$?
-check $st 1 "$out" 'handoff: usage: handoff import <file|dir>...'
+check $st 1 "$out" 'handoff: usage: handoff import <file|dir|project/folder>...'
 out=$(cd repo && "$handoff" import ../old/empty-dir ../old/notes.txt 2>&1) && st=0 || st=$?
 check $st 1 "$out" 'handoff: nothing imported:
   ../old/empty-dir: no README.md, nor a single other .md file to use
@@ -400,6 +425,16 @@ out=$("$handoff" build wide 2>&1) && st=0 || st=$?
 check $st 0 "$out" "handoff: wrote $tmp/wide/wide.pdf"
 # Words past the right margin (2cm); justified text's punctuation reaches 2pt past it
 check 0 0 "$(pdftotext -bbox wide/wide.pdf - | awk -F'"' '/<page /{right=$2-56.7+5} /<word / && $6>right' | sed 's/<[^>]*>//g')" ''
+
+# build doesn't read the format: a handoff with none of its sections, stamped
+# with another format, builds, and carries the current FORMAT.md
+mkdir othershape othershape-detached
+print '# Another shape\n\n## Anything we like\n\nText.' >othershape/README.md
+print 'format=000000000000' >othershape/.handoff
+out=$("$handoff" build othershape 2>&1) && st=0 || st=$?
+check $st 0 "$out" "handoff: wrote $tmp/othershape/othershape.pdf"
+(cd othershape-detached && pdfdetach -saveall ../othershape/othershape.pdf)
+check 0 0 "$(diff $HANDOFF_TEMPLATE_DIR/FORMAT.md othershape-detached/FORMAT.md)" ''
 
 # Picking: without fzf; with nothing to pick. A stand-in for fzf logs its
 # arguments and picks the input lines matching $FZF_PICK ($FZF_PICK_PATHS in
