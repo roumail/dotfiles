@@ -145,3 +145,8 @@ says where the store is.
 Edit `FORMAT.md` (and `template/`) in the dotfiles' `config/handoff`, linked to
 `~/.config/handoff`, to change the format for every new handoff. Put a `FORMAT.md` in a handoff
 folder to change it for that handoff only; the PDF carries whichever one was used.
+
+`handoff init` records the format a handoff is written to in its `.handoff`: `format=`, the first
+12 digits of `FORMAT.md`'s sha256. A copy keeps its source's; a handoff imported from loose files
+has none. The build doesn't read the format, so a handoff in an older one still builds. Older
+handoffs are not kept in their format: the next update rewrites them in the current one.

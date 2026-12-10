@@ -30,8 +30,15 @@ writing anything, and follow it over anything you remember about it. A
    since its latest log entry in `history.md` (FORMAT.md's "Updating a
    handoff" says what counts). If nothing was, tell the user it is current
    and stop: don't rewrite it, don't change its date. Otherwise follow
-   "Updating a handoff" and skip to step 5. To start one, create it with a
-   short topic (`auth-retry`):
+   "Updating a handoff" and skip to step 5.
+   In a refresh or an update, check the `format=` line in the handoff's
+   `.handoff` against
+   `shasum -a 256 ~/.config/handoff/FORMAT.md | cut -c1-12`. If it is
+   missing or different, the handoff was written to an older format: rewrite
+   it in the current one, say so in the log entry, and set `format=` to the
+   current value. Older formats are not kept. A folder with its own
+   `FORMAT.md` follows that one, and its stamp is left as it is.
+   To start one, create it with a short topic (`auth-retry`):
    ```sh
    handoff init <topic>
    ```
