@@ -186,6 +186,10 @@ preexec_functions+=(__wezterm_custom_preexec)
 # Ctrl-D or /exit ends the agent, then :q leaves Vim.
 ai() { _ai Ai "$@"; }
 aid() { _ai AiDraft "$@"; }
+# A bare `claude` is aid, so a session I start always gets my rules; with
+# arguments (-p, --resume, update) it is the CLI. Only interactive shells
+# have this function, so Vim starting the agent gets the CLI.
+claude() { if [ $# -eq 0 ]; then aid; else command claude "$@"; fi }
 _ai() {
   local cmd=$1
   shift

@@ -75,8 +75,10 @@ installed. Claude Code's attribution is off in `settings.json` either way.
 The rules are vim-prompts rules: git config's `vim-prompts.rules` names them,
 and [vim-prompts](https://github.com/roumail/vim-prompts) puts them in the
 prompt of every `:Ai` ask. The CLIs' own instructions (`AGENTS.md`) are
-empty, so a rule is never given twice. The cost: a session started any other
-way (`claude`, `copilot`, Copilot in VS Code) gets none of them.
+empty, so a rule is never given twice. A bare `claude` in the shell opens
+`aid`, a draft ask with the rules (`.config/shell/common/functions.sh`). The
+cost: a session started any other way (`claude` with arguments, `copilot`,
+Copilot in VS Code) gets none of them.
 
 They are kept in `config/vim-prompts/`, which `install.sh` links into
 `~/.config/vim-prompts/`. A file at the top goes with every ask; those in
