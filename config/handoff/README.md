@@ -67,21 +67,24 @@ repository as it is now:
 
 ```sh
 handoff import ~/notes/handoff_retry.md ~/notes/patches/   # loose files or folders: this repository's, dated today
+handoff import misc/2026-12-05-auth other/2026-11-30-cache  # other projects' handoffs, copied
 handoff scope                                              # pick the handoff, then the paths, then a note
 fd -e py retry | handoff scope -t retry -p 'Is the retry still there?'
 ```
 
 `import` copies each file to `<repo>/<today>-<topic>/README.md` (a folder
-whole, its one `.md` as the README), the topic from the name without
-`handoff`/`handover`, and records `from=` in `.handoff`. Every source is
-checked before anything is copied.
+whole, its one `.md` as the README), the topic from the name without its date
+and `handoff`/`handover`, and records `from=` in `.handoff`. Another project's
+handoff (`<project>/<folder>`) is copied the same way, without its `.scope`
+and PDF, keeping the `format=` it was written to; this project's own are
+refused. Every source is checked before anything is copied.
 
 `scope` checks the paths (they must exist, inside this repository) before it
 touches anything, then adds a dated block to the handoff's `.scope`: the note,
 and the paths relative to the repository. `.scope` stays out of the PDF. With
 no `-t` it picks the handoff (ALT-P: every project's), and with no paths it
 picks them, then asks for the note. Picking another project's handoff copies it
-into this one as `<today>-<topic>`; the original stays as it is, so one source
+into this one as `<today>-<topic>`, as `import` does; the original stays as it is, so one source
 can serve several repositories. Archiving it is yours to decide. Then ask the
 agent to refresh it: the `handoff` skill reads `.scope`.
 
