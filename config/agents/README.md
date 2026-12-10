@@ -87,6 +87,7 @@ machines that name the directory as `vim-prompts.task-rules`:
 | --- | --- | --- |
 | `git.md` | Pushing, PRs, attribution, landing a branch | `~/.gitconfig` (the dotfiles'), for every repo |
 | `shell.md` | Commands that run on macOS and Linux alike: BSD and GNU sed, grep, date | as above |
+| `asks.md` | Reading my asks, looking before acting, facts from the docs, the same setup for both CLIs | as above |
 | `task-rules/comments.md` | When a comment earns its place | `~/.gitconfig.local`, on each machine that wants it; a persona names it (`/draft`, `/review`, `/tests`, `/migrations`) |
 | `task-rules/testing.md` | How tests are written, in any language | as above |
 | `task-rules/running-tests.md` | The policy for running tests anywhere | as above |
@@ -109,10 +110,11 @@ Name the directory rather than copying its files into another one, so there
 is one copy to edit. A team's task rules keep a `comments.md` of their own
 only if it is meant to differ from this one.
 
-Only `git.md` goes with every ask: it holds wherever the agent is, whatever
-the task. How code is written (`style`, `comments`, `testing`) stays in the
-task rules, sent by the personas that write or review code and by `#rule:`, so
-a plain `:Ai` question gets none of them and a persona gets each once.
+Only `git.md`, `shell.md` and `asks.md` go with every ask: they hold wherever
+the agent is, whatever the task. How code is written (`style`, `comments`,
+`testing`) stays in the task rules, sent by the personas that write or review
+code and by `#rule:`, so a plain `:Ai` question gets none of them and a
+persona gets each once.
 
 `~/.gitconfig.local` is included last, so its rules come after `git.md`, as
 vim-prompts wants the more specific ones. Check what applies in a repo:
