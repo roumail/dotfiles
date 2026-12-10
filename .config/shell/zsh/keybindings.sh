@@ -21,11 +21,13 @@ bindkey '\ed'   kill-word
 # ai and aid (common/functions.sh) take the rest of the line as typed, as
 # :Ai does in Vim: unquoted, zsh would end it at a #source
 # (interactivecomments), wait at an apostrophe and glob a ?. Quoted whole
-# before it runs; a line recalled from history is quoted already.
+# before it runs; a line recalled from history is quoted already. So does an
+# alias for either (local/aliases.sh.example).
 function _ai_raw_line {
-  [[ $BUFFER =~ '^(aid?) +(.*[^ ])' ]] || return 0
-  local rest=$match[2]
-  [[ ${(qq)${(Q)rest}} == "$rest" ]] || BUFFER="$match[1] ${(qq)rest}"
+  [[ $BUFFER =~ '^([^ ]+) +(.*[^ ])' ]] || return 0
+  local cmd=$match[1] rest=$match[2]
+  [[ $cmd == (ai|aid) || ${aliases[$cmd]-} == (ai|aid) ]] || return 0
+  [[ ${(qq)${(Q)rest}} == "$rest" ]] || BUFFER="$cmd ${(qq)rest}"
 }
 # Once, before zsh-vi-mode's init, which keeps this zle-line-finish inside
 # its own; again (from zvm_after_init) it would replace zsh-vi-mode's
