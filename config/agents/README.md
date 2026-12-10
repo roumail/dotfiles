@@ -96,6 +96,7 @@ machines that name the directory as `vim-prompts.task-rules`:
 | `task-rules/style.md` | How code is structured; library code versus application code | as above |
 | `task-rules/review.md` | What I look for in a review and how I word comments | as above |
 | `task-rules/guide.md` | Writing a guide another agent follows on another machine | as above; `+guide` |
+| `task-rules/marks.md` | Findings and places to look deeper left as review marks in the code (the `mark` skill), uncommitted | as above; `+marks`, with any persona (`:Ai /draft +marks ...`) |
 | `personas/` | `/draft`, `/review`, `/challenge`, `/tests`, `/migrations` | `~/.gitconfig.local`, as above |
 | `stacks/python/` | pytest, the virtualenv, and `/dead-code` and `/schema`; `/draft`, `/review` and `/tests` with them | each Python repo's config ([stacks](../vim-prompts/stacks/README.md)) |
 | `local/` | My own setup for a stack (`python-local.md`), unpacked from the stack's example, never committed | the stack's `stack.gitconfig` |
