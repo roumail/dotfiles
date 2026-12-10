@@ -88,6 +88,7 @@
 [vim-prompts]
 	rules = ~/.config/vim-prompts/git.md
 	rules = ~/.config/vim-prompts/shell.md
+	rules = ~/.config/vim-prompts/asks.md
 
 # This machine's own settings (e.g. agents.push), never committed; last, so
 # they win. Set them with `git config --file ~/.gitconfig.local ...`
