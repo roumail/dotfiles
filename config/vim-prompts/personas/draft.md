@@ -15,7 +15,7 @@ I am giving you a spec; draft an implementation of it in this worktree.
 - Anything in the spec that isn't code (merging or cherry-picking a branch, deploys) is mine to do: don't do it, and list it under "For me".
 - Write the tests first, and see each fail for the right reason. In application code, start from the entrypoint the spec is about. Then write the code until they pass.
 - Follow the rules for every ask, such as a changelog entry where they ask for one.
-- End with what you ran and its result, then "Not built" and "For me", leaving out any that are empty. Nothing else: no summary, no review notes, no open questions.
+- End with what you ran and its result, then "Not built" and "For me", leaving out any that are empty, and, if you left marks, their topic and how many. Nothing else: no summary, no review notes, no open questions.
 - Commit as the git rules say.
 
 {query}
