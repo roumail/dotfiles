@@ -5,6 +5,10 @@
 # Example: experiment with aliases before committing to dotfiles
 # alias gs="git status -sb"
 
+# Your agent through vim-prompts, so it gets your rules (common/functions.sh):
+# aid opens the ask as a draft, ai starts the agent with it
+# alias cop='aid'
+
 alias psql_geco='docker compose exec app_postgres psql -U postgres geco'
 alias psql_restore='docker compose exec app_postgres psql -d geco -f /db-backup/backup.sql -U postgres'
 alias drop_connections='docker compose exec app_postgres psql -U postgres geco -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE pid <> pg_backend_pid();"'
