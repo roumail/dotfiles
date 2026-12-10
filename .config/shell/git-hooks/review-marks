@@ -2,17 +2,28 @@
 # Refuses a push whose code has review marks (TODO(review[:topic]) comments,
 # see vimoured/review-marks): commit them as you like, but do them and delete
 # them before they reach a remote. Checks the tip of each branch or tag
-# pushed, and lists its marks as <ref>: path:line:text. Registered for
-# pre-push in ~/.gitconfig (hook.review-marks); off in one repository with
+# pushed, and lists its marks under it. Registered for pre-push in
+# ~/.gitconfig (hook.review-marks); off in one repository with
 #   git config hook.review-marks.enabled false
-# or for one push with git push --no-verify.
+# or for one push with git push --no-verify (left out of the message: agents
+# read it too, and the mark skill tells them never to).
 status=0
 while read -r ref sha remote_ref remote_sha; do
   case $sha in *[!0]*) ;; *) continue ;; esac   # a deletion
-  marks=$(git grep -n -I -E 'TODO\(review(:[A-Za-z0-9_-]+)?\)' "$sha" -- | cut -d: -f2-)
+  marks=$(git grep -n -I -E 'TODO\(review(:[A-Za-z0-9_-]+)?\)' "$sha" -- |
+    cut -d: -f2- | sed -E 's/^([^:]*:[0-9]+:)[[:space:]]*/  \1 /')
   [ -z "$marks" ] && continue
-  [ $status = 0 ] && echo "review-marks: the code pushed has review marks; do them and delete them first:" >&2
-  printf '%s\n' "$marks" | sed "s|^|${ref#refs/*/}: |" >&2
+  [ $status = 0 ] && echo "review-marks (pre-push hook, $0):" >&2
+  # A commit pushed by its hash (or HEAD) has no name of its own
+  case $ref in
+    refs/*) what=${ref#refs/*/} ;;
+    *) what="$(git rev-parse --short "$sha") (to ${remote_ref#refs/*/})" ;;
+  esac
+  n=$(printf '%s\n' "$marks" | wc -l | tr -d ' ')
+  [ "$n" = 1 ] && s= || s=s
+  echo "push refused: the code in $what has $n review mark$s" >&2
+  printf '%s\n' "$marks" >&2
   status=1
 done
+[ $status = 1 ] && echo "Do them or delete them (:ReviewMarks lists them), commit, and push again." >&2
 exit $status
