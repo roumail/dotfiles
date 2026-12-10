@@ -210,3 +210,13 @@ rv() {
     vim . +PRs
   fi
 }
+
+# handoff with no arguments goes to the handoff store, $HANDOFF_DIR (the same
+# default as the handoff binary); with arguments it is the binary (`handoff help`).
+handoff() {
+  if [ "$#" -eq 0 ]; then
+    cd "${HANDOFF_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/handoffs}"
+  else
+    command handoff "$@"
+  fi
+}
