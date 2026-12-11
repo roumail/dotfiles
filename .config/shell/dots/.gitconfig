@@ -84,6 +84,13 @@
 	command = ~/.config/shell/git-hooks/review-marks
 	event = pre-push
 
+# Pushes that would publish a secret (gitleaks) or, where identity.allowed is
+# set, an email it doesn't list, are refused. Off in one repo:
+# git config hook.push-guard.enabled false
+[hook "push-guard"]
+	command = ~/.config/shell/git-hooks/push-guard
+	event = pre-push
+
 # vim-prompts: rules for every :Ai ask (config/agents/README.md#rules)
 [vim-prompts]
 	rules = ~/.config/vim-prompts/git.md
