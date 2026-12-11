@@ -11,7 +11,8 @@
 - Open a pull request when I ask, from a pushed branch to the default branch.
   Asking for a PR counts as asking to push its branch, within what
   `agents.push` allows. Merging is mine: no `gh pr merge`, no `gh api` calls
-  that merge one.
+  that merge one, unless I ask for the `land` skill on that pull request by
+  name.
 - No attribution in commits: no `Co-authored-by:` trailers, no "Generated
   with" lines, no mention of an AI or agent in commit messages.
 - When I ask for a handoff of the work (for someone else, or for me to pick up later), use the handoff skill: the format is `~/.config/handoff/FORMAT.md`.
