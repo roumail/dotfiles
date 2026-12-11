@@ -1,8 +1,18 @@
 # vim-prompts cheat sheet
 
-How I use vim-prompts with these dotfiles, by what I want done. The plugin's
-own docs are [getting started](https://github.com/vimoured/vim-prompts/blob/main/docs/getting-started.md);
-where the rules and personas come from is [the agents README](README.md#rules).
+How I use vim-prompts with these dotfiles, by what I want done. Start here,
+then read on only as far as you need:
+
+1. This page: what to type for each kind of task.
+2. vim-prompts' [getting started](https://github.com/vimoured/vim-prompts/blob/main/docs/getting-started.md):
+   the plugin one step at a time, from a first ask to rules for every ask.
+3. [The agents README](README.md): where my rules, personas and skills come
+   from, how a machine is set up, and the push policy.
+4. [Stacks](../vim-prompts/stacks/README.md): how the layers (base, stack,
+   local, group, repo) fit, and adding a stack.
+5. vim-prompts' [reference](https://github.com/vimoured/vim-prompts/tree/main/docs):
+   every command, source, setting and persona key, when something above
+   isn't enough.
 
 ## Starting
 
