@@ -35,8 +35,8 @@ Rules and skills for coding agent CLIs (Copilot CLI, Claude Code), set up by
    ```sh
    git config --file ~/.gitconfig.local agents.push none
    ```
-5. Check vim-prompts picked the rules up: `:AiPersonas` in Vim lists them,
-   with where each is set.
+5. Check vim-prompts picked the rules up: `:AiRules` in Vim lists them,
+   with where each is set, and `:AiPersonas` the personas.
 6. Clear leftovers when you're happy: `trim-dots` lists the files install.sh
    backed up (e.g. a `copilot-instructions.md` you'd written yourself) and
    deletes the ones you pick.
@@ -61,8 +61,9 @@ Use `~/.gitconfig.local`, not `git config --global`: `~/.gitconfig` is the
 dotfiles' shared copy (a symlink, which `--global` would also replace with a
 plain file). A repo's own setting wins over the machine's.
 
-Opening pull requests is never allowed, whatever the value, and commits carry
-no attribution.
+Pull requests are opened only when asked, from a pushed branch, within what
+`agents.push` allows; merging is never the agent's. Commits carry no
+attribution.
 
 **What enforces it.** Nothing: asked through `:Ai`, an agent is told to
 check `agents.push` before pushing ([Rules](#rules)); started any other way,
@@ -73,7 +74,7 @@ installed. Claude Code's attribution is off in `settings.json` either way.
 ## Rules
 
 The rules are vim-prompts rules: git config's `vim-prompts.rules` names them,
-and [vim-prompts](https://github.com/roumail/vim-prompts) puts them in the
+and [vim-prompts](https://github.com/vimoured/vim-prompts) puts them in the
 prompt of every `:Ai` ask. The CLIs' own instructions (`AGENTS.md`) are
 empty, so a rule is never given twice. A bare `claude` in the shell opens
 `aid`, a draft ask with the rules (`.config/shell/common/functions.sh`). The
@@ -82,7 +83,7 @@ Copilot in VS Code) gets none of them.
 
 They are kept in `config/vim-prompts/`, which `install.sh` links into
 `~/.config/vim-prompts/`. A file at the top goes with every ask; those in
-`task-rules/` go when an ask names them (`:Ai #rule:comments ...`), on
+`task-rules/` go when an ask names them (`:Ai +comments ...`), on
 machines that name the directory as `vim-prompts.task-rules`:
 
 | File | Rules | Applied by |
@@ -96,6 +97,8 @@ machines that name the directory as `vim-prompts.task-rules`:
 | `task-rules/style.md` | How code is structured; library code versus application code | as above |
 | `task-rules/review.md` | What I look for in a review and how I word comments | as above |
 | `task-rules/guide.md` | Writing a guide another agent follows on another machine | as above; `+guide` |
+| `task-rules/iterate.md` | Working through a backlog one step at a time, a commit per approved step | as above; `/draft` names it |
+| `task-rules/readme.md` | What a README says: behaviour, not the implementation | as above; `+readme` |
 | `task-rules/marks.md` | Findings and places to look deeper left as review marks in the code (the `mark` skill), uncommitted | as above; `+marks`, with any persona (`:Ai /draft +marks ...`) |
 | `personas/` | `/draft`, `/review`, `/challenge`, `/tests`, `/migrations` | `~/.gitconfig.local`, as above |
 | `stacks/python/` | pytest, the virtualenv, and `/dead-code` and `/schema`; `/draft`, `/review` and `/tests` with them | each Python repo's config ([stacks](../vim-prompts/stacks/README.md)) |
@@ -118,7 +121,7 @@ only if it is meant to differ from this one.
 Only `git.md`, `shell.md` and `asks.md` go with every ask: they hold wherever
 the agent is, whatever the task. How code is written (`style`, `comments`,
 `testing`) stays in the task rules, sent by the personas that write or review
-code and by `#rule:`, so a plain `:Ai` question gets none of them and a
+code and by `+name`, so a plain `:Ai` question gets none of them and a
 persona gets each once.
 
 `~/.gitconfig.local` is included last, so its rules come after `git.md`, as
@@ -128,7 +131,7 @@ vim-prompts wants the more specific ones. Check what applies in a repo:
 git config --show-origin --get-regexp '^vim-prompts\.'
 ```
 
-`:AiPersonas` in Vim shows the same. A named file that is missing refuses
+`:AiRules` in Vim shows the same. A named file that is missing refuses
 every ask, so run `install.sh` before naming it.
 
 ## Feedback on lines
