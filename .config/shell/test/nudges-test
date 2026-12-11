@@ -28,8 +28,13 @@ run() { out=$("$nudges" "$@" 2>&1) && st=0 || st=$? }
 day() { (export TZ=$1; strftime $3 $((EPOCHSECONDS + $2 * 86400))) }
 
 # The file without its CRs, its time stamp and the dates its zone changes
-# its clocks this year
-ics() { tr -d '\r' <$1 | grep -Ev '^(DTSTAMP|DTSTART):' }
+# its clocks this year; the build time in its UIDs reads <stamp>, once
+# checked to be the time stamp
+ics() {
+  local stamp=$(tr -d '\r' <$1 | grep -m1 '^DTSTAMP:' | cut -d: -f2)
+  [[ $stamp == <->T<->Z ]] || { print -r -- "FAILED: $1: time stamp $stamp"; exit 1 }
+  tr -d '\r' <$1 | grep -Ev '^(DTSTAMP|DTSTART):' | sed "s/^\(UID:.*\)-$stamp@/\1-<stamp>@/"
+}
 
 # Every line of the file ends in CRLF, and none is over 75 octets
 crlf() {
@@ -91,7 +96,7 @@ TZNAME:CET
 END:STANDARD
 END:VTIMEZONE
 BEGIN:VEVENT
-UID:work-am@nudges
+UID:work-am-<stamp>@nudges
 DTSTART;TZID=Europe/Paris:${today}T081500
 DTEND;TZID=Europe/Paris:${today}T083500
 RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU
@@ -107,7 +112,7 @@ TRIGGER:PT0M
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
-UID:work-pm@nudges
+UID:work-pm-<stamp>@nudges
 DTSTART;TZID=Europe/Paris:${today}T163000
 DTEND;TZID=Europe/Paris:${today}T164000
 RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU
@@ -164,7 +169,7 @@ TZNAME:EST
 END:STANDARD
 END:VTIMEZONE
 BEGIN:VEVENT
-UID:a-x@nudges
+UID:a-x-<stamp>@nudges
 DTSTART;TZID=America/New_York:${first}T070000
 DTEND;TZID=America/New_York:${first}T070500
 RRULE:FREQ=WEEKLY;BYDAY=$code
@@ -244,5 +249,14 @@ check $st 1 "$out" "nudges: mkdir file: not a directory"
 mkdir ro && chmod a-w ro
 run -out ro long.json
 check $st 1 "$out" "nudges: long.json: open ro/long.ics: permission denied"
+
+# Each build has its own UIDs, so a calendar that remembers deleting the
+# last build's events still imports the next
+uids() { tr -d '\r' <$1 | grep '^UID:' }
+before=$(uids out/long.ics)
+sleep 1
+run -out out long.json
+check $st 0 "${out%%$'\n'*}" "out/long.ics (Mon, UTC)"
+[[ $(uids out/long.ics) != "$before" ]] || { print -r -- "FAILED: a rebuild kept its UIDs"; exit 1 }
 
 print -r -- "nudges-test: ok"
