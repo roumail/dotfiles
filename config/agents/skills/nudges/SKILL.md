@@ -21,9 +21,10 @@ commit, an issue or a message.
    it isn't clear which, ask.
 2. To change a set, edit its JSON: a slot's `start` (HH:MM), `minutes`,
    `title` or `note`; the set's `days`, or its `days_cmd` (a shell command
-   that prints the days as a JSON array, for days kept somewhere else). Keep
-   each slot's `id`: it names the event in the calendar. A new set starts
-   from `nudges -h`'s example; ask for the time zone, the days and the slots.
+   that prints the days as a JSON array, for days kept somewhere else). A
+   slot's `id` names its event, with the build time: every build is a new
+   set of events. A new set starts from `nudges -h`'s example; ask for the
+   time zone, the days and the slots.
 3. Run `nudges` (every set) or `nudges ~/.config/nudges/<set>.json`. If it
    reports an error, fix the set and run it again.
 4. Tell the user each set's file, its days and its slots, as `nudges`
@@ -33,8 +34,9 @@ commit, an issue or a message.
      Don't send it anywhere yourself, and don't propose hosting it: a
      subscribed URL would publish the user's hours.
    - Outlook: drag the file onto the calendar, or File, Import.
-   - Rebuilt file: first delete the set's old events (the whole series) in
-     the calendar, then import. Microsoft documents no rule for re-importing
-     events with the same UID into Outlook for Mac; one Microsoft Q&A answer
-     reports they replace the old ones, but that isn't confirmed, and a
-     duplicate series is worse than a deleted one.
+   - Rebuilt file: first delete the last build's events (each whole
+     series) in the calendar, then import the new file. Its events have new
+     UIDs, so they import as new events next to any that are left. Never
+     re-import a file whose events were deleted: Outlook with an Exchange
+     account showed them, then removed them again at the next sync (seen
+     once; Microsoft documents no rule for it). Rebuild instead.
