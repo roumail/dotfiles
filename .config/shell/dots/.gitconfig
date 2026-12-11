@@ -99,3 +99,12 @@
 [includeIf "gitdir:~/projects/personal/"]
 	path = ~/.config/shell/dots/personal.gitconfig
 	path = ~/.config/shell/local/personal.gitconfig
+
+# Public repos (github.com/roumail), on every machine, whatever folder they
+# are in: the personal email, and the emails push-guard lets through.
+[includeIf "hasconfig:remote.*.url:git@github.com:roumail/**"]
+	path = ~/.config/shell/dots/public.gitconfig
+	path = ~/.config/shell/local/personal.gitconfig
+[includeIf "hasconfig:remote.*.url:https://github.com/roumail/**"]
+	path = ~/.config/shell/dots/public.gitconfig
+	path = ~/.config/shell/local/personal.gitconfig
