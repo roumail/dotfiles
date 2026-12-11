@@ -131,6 +131,39 @@ git config --show-origin --get-regexp '^vim-prompts\.'
 `:AiPersonas` in Vim shows the same. A named file that is missing refuses
 every ask, so run `install.sh` before naming it.
 
+## Feedback on lines
+
+Three ways to say something about a line, each with a `path:line: text`
+entry you step through in the quickfix list:
+
+| | Who writes it | Where it lives | Use it for |
+| --- | --- | --- | --- |
+| Review marks (`TODO(review[:topic])`) | You (`<leader>cm`) or the agent (`+marks`) | In the file, as a comment: it moves with the code, and the pre-push hook refuses it | Something to do in the code as it is: a fix, a question, a place to look |
+| `:Comment` (fugitive-extras) | You | Beside the code, in the `Review` list, saved per branch | A review of a diff, a PR's included: the files stay as they are |
+| `#agent_comments` (vim-prompts) | The agent | Beside the code, one file per ask, `:AiComments` | The agent's review, kept apart from yours |
+
+**You mark, the agent does.** Mark lines as you read (`<leader>cm`, one
+topic for the sitting), then ask in any session: "resolve the `<topic>`
+marks". The `mark` skill fixes each one and deletes it, and answers a
+question on a `↳` line below it. `:ReviewMarks <topic>` shows what is left.
+To start from Vim instead: `:ReviewMarks <topic>`, then
+`:Ai #quickfix resolve these`.
+
+**The agent marks, you look.** Add `+marks` to an ask that investigates:
+`:Ai! +marks why does X happen`, `:Ai /draft +marks ...`. Findings and
+places to check land as marks on their lines, uncommitted; the chat says
+only the topic and how many. Step through them with `]r` / `[r`, delete
+what is settled, and turn the rest into instructions for the first loop.
+
+**You don't know the line yet** (you saw it in the running app): search for
+what is on screen, a label or a test id, with `:Grep`, and mark the hit; or
+let the agent find it with `+marks`.
+
+**Comments on a diff:** `:Comment` on its lines, then
+`:Ai /review:pr #comments`. The agent's own review, `:Ai! /review:pr`,
+puts its comments in `:AiComments`; `:AiCommentsLoad` makes its comments yours,
+to edit and post.
+
 ## Adding a skill
 
 ```sh
