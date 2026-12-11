@@ -1,0 +1,248 @@
+#!/bin/zsh
+# Tests nudges (from roumail/worktools: $NUDGES_BIN's, else the one on PATH),
+# which writes iCalendar files of recurring nudges from nudge sets, in a
+# throwaway home.
+set -e
+zmodload zsh/datetime
+nudges=${${NUDGES_BIN:+${NUDGES_BIN:A}/nudges}:-${commands[nudges]}}
+tmp=${$(mktemp -d):A}
+trap 'chmod -R u+w "$tmp"; rm -rf "$tmp"' EXIT
+cd "$tmp"
+export HOME=$tmp/home LC_ALL=C
+unset XDG_CONFIG_HOME XDG_DATA_HOME
+mkdir -p $HOME
+
+check() {
+  [[ $1 == "$2" && $3 == "$4" ]] && return
+  print -r -- "FAILED: expected status $2 and output:"
+  print -r -- "$4"
+  print -r -- "got status $1 and output:"
+  print -r -- "$3"
+  exit 1
+}
+
+# Runs nudges; its status in st, its stdout and stderr in out
+run() { out=$("$nudges" "$@" 2>&1) && st=0 || st=$? }
+
+# A date in a time zone, days from now: day <zone> <days> <format>
+day() { (export TZ=$1; strftime $3 $((EPOCHSECONDS + $2 * 86400))) }
+
+# The file without its CRs, its time stamp and the dates its zone changes
+# its clocks this year
+ics() { tr -d '\r' <$1 | grep -Ev '^(DTSTAMP|DTSTART):' }
+
+# Every line of the file ends in CRLF, and none is over 75 octets
+crlf() {
+  [[ $(grep -c $'\r$' $1) == $(grep -c '' $1) ]] || { print -r -- "FAILED: $1: a line without CRLF"; exit 1 }
+  [[ -z $(tr -d '\r' <$1 | awk 'length($0) > 75') ]] || { print -r -- "FAILED: $1: a line over 75 octets"; exit 1 }
+}
+
+
+# -h prints the help; an unknown flag prints it as an error
+help=$("$nudges" -h)
+check 0 0 "$(print -r -- $help | head -1)" 'Usage: nudges [-out dir] [set.json...]'
+run -bogus
+check $st 2 "$out" "nudges: flag provided but not defined: -bogus"$'\n'"$help"
+
+# With no sets given, it builds the ones in ~/.config/nudges: none yet
+run
+check $st 1 "$out" "nudges: no sets in $HOME/.config/nudges"
+
+# A set on every day starts today, in its zone. Days are names, short
+# names or two letters, in any case and order. An event is busy, private,
+# and reminds at its start; text is escaped, and the link closes the note.
+mkdir -p $HOME/.config/nudges
+cat >$HOME/.config/nudges/work.json <<'EOF'
+{
+  "tz": "Europe/Paris",
+  "link": "https://example.org/page",
+  "days": ["Sun", "saturday", "FR", "thu", "Wed", "Tue", "Mon", "monday"],
+  "slots": [
+    {"id": "am", "start": "08:15", "minutes": 20, "title": "Morning, then coffee",
+     "note": "Any 2 of 3; or none\\ok"},
+    {"id": "pm", "start": "16:30", "minutes": 10, "title": "Afternoon", "note": ""}
+  ]
+}
+EOF
+run
+check $st 0 "$out" "$HOME/.local/share/nudges/work.ics (Sun saturday FR thu Wed Tue Mon monday, Europe/Paris)
+  08:15 +20m  Morning, then coffee
+  16:30 +10m  Afternoon"
+today=$(day Europe/Paris 0 %Y%m%d)
+crlf $HOME/.local/share/nudges/work.ics
+check 0 0 "$(ics $HOME/.local/share/nudges/work.ics)" "BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//worktools//nudges//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VTIMEZONE
+TZID:Europe/Paris
+BEGIN:DAYLIGHT
+RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU
+TZOFFSETFROM:+0100
+TZOFFSETTO:+0200
+TZNAME:CEST
+END:DAYLIGHT
+BEGIN:STANDARD
+RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU
+TZOFFSETFROM:+0200
+TZOFFSETTO:+0100
+TZNAME:CET
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:work-am@nudges
+DTSTART;TZID=Europe/Paris:${today}T081500
+DTEND;TZID=Europe/Paris:${today}T083500
+RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU
+SUMMARY:Morning\\, then coffee
+DESCRIPTION:Any 2 of 3\\; or none\\\\ok\\nhttps://example.org/page
+URL:https://example.org/page
+TRANSP:OPAQUE
+CLASS:PRIVATE
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Morning\\, then coffee
+TRIGGER:PT0M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:work-pm@nudges
+DTSTART;TZID=Europe/Paris:${today}T163000
+DTEND;TZID=Europe/Paris:${today}T164000
+RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU
+SUMMARY:Afternoon
+DESCRIPTION:https://example.org/page
+URL:https://example.org/page
+TRANSP:OPAQUE
+CLASS:PRIVATE
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Afternoon
+TRIGGER:PT0M
+END:VALARM
+END:VEVENT
+END:VCALENDAR"
+# The zone's clocks change on this year's dates, at the time on the clock before
+check 0 0 "$(tr -d '\r' <$HOME/.local/share/nudges/work.ics | grep '^DTSTART:' | sed -E 's/^DTSTART:[0-9]{4}/DTSTART:/')" $'DTSTART:0329T020000\nDTSTART:1025T030000'
+[[ $(tr -d '\r' <$HOME/.local/share/nudges/work.ics | grep '^DTSTART:' | cut -c9-12 | sort -u) == $(day Europe/Paris 0 %Y) ]]
+
+# Sets in $XDG_CONFIG_HOME, files in $XDG_DATA_HOME. days_cmd prints the
+# days as a JSON array, and the first event is on the first of them; days,
+# when given, win over it. busy and private can be turned off; with no note
+# and no link an event has no description.
+export XDG_CONFIG_HOME=$tmp/config XDG_DATA_HOME=$tmp/data
+mkdir -p $XDG_CONFIG_HOME/nudges
+tomorrow=$(day America/New_York 1 %a)
+cat >$XDG_CONFIG_HOME/nudges/a.json <<EOF
+{"tz": "America/New_York", "days_cmd": "echo '[\"$tomorrow\"]'", "busy": false, "private": false,
+ "slots": [{"id": "x", "start": "07:00", "minutes": 5, "title": "Stretch"}]}
+EOF
+cat >$XDG_CONFIG_HOME/nudges/b.json <<'EOF'
+{"tz": "Asia/Tokyo", "days": ["su"], "days_cmd": "exit 1",
+ "slots": [{"id": "y", "start": "23:55", "minutes": 10, "title": "Late"}]}
+EOF
+run
+check $st 0 "$out" "$XDG_DATA_HOME/nudges/a.ics ($tomorrow, America/New_York)
+  07:00 +5m  Stretch
+$XDG_DATA_HOME/nudges/b.ics (su, Asia/Tokyo)
+  23:55 +10m  Late"
+first=$(day America/New_York 1 %Y%m%d)
+code=${(U)tomorrow[1,2]}
+crlf $XDG_DATA_HOME/nudges/a.ics
+check 0 0 "$(ics $XDG_DATA_HOME/nudges/a.ics | sed -n '/^BEGIN:DAYLIGHT/,$p')" "BEGIN:DAYLIGHT
+RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU
+TZOFFSETFROM:-0500
+TZOFFSETTO:-0400
+TZNAME:EDT
+END:DAYLIGHT
+BEGIN:STANDARD
+RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU
+TZOFFSETFROM:-0400
+TZOFFSETTO:-0500
+TZNAME:EST
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:a-x@nudges
+DTSTART;TZID=America/New_York:${first}T070000
+DTEND;TZID=America/New_York:${first}T070500
+RRULE:FREQ=WEEKLY;BYDAY=$code
+SUMMARY:Stretch
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Stretch
+TRIGGER:PT0M
+END:VALARM
+END:VEVENT
+END:VCALENDAR"
+# A zone without clock changes has one offset, and an event may end the next day
+check 0 0 "$(tr -d '\r' <$XDG_DATA_HOME/nudges/b.ics | sed -n '/^BEGIN:VTIMEZONE/,/^END:VTIMEZONE/p')" "BEGIN:VTIMEZONE
+TZID:Asia/Tokyo
+BEGIN:STANDARD
+DTSTART:19700101T000000
+TZOFFSETFROM:+0900
+TZOFFSETTO:+0900
+TZNAME:JST
+END:STANDARD
+END:VTIMEZONE"
+[[ $(tr -d '\r' <$XDG_DATA_HOME/nudges/b.ics | grep '^DTEND' | sed -E 's/.*:[0-9]{8}//') == T000500 ]]
+
+# A long line folds at 75 octets, never inside a character
+note=$(printf 'é%.0s' {1..100})
+cat >long.json <<EOF
+{"tz": "UTC", "days": ["Mon"], "slots": [{"id": "z", "start": "08:00", "minutes": 1, "title": "T", "note": "$note"}]}
+EOF
+run -out out long.json
+check $st 0 "${out%%$'\n'*}" "out/long.ics (Mon, UTC)"
+crlf out/long.ics
+unfolded=$(tr -d '\r' <out/long.ics | awk '/^ / { buf = buf substr($0, 2); next } { if (NR > 1) print buf; buf = $0 } END { print buf }')
+check 0 0 "$(print -r -- $unfolded | grep -m1 '^DESCRIPTION:')" "DESCRIPTION:$note"
+[[ $(tr -d '\r' <out/long.ics | grep -c '^ ') -gt 1 ]]
+
+# A broken set is reported and skipped; the others are still written
+bad() { print -r -- "$2" >$1.json }
+ok='"tz": "UTC", "days": ["Mon"]'
+slot='{"id": "s", "start": "08:00", "minutes": 5, "title": "T"}'
+bad dayz '{"dayz": []}'
+bad cmdfail '{"tz": "UTC", "days_cmd": "exit 3", "slots": []}'
+bad cmdjunk '{"tz": "UTC", "days_cmd": "echo nope", "slots": []}'
+bad notz '{"days": ["Mon"], "slots": []}'
+bad badtz '{"tz": "Nowhere/Land", "days": ["Mon"], "slots": []}'
+bad nodays '{"tz": "UTC", "slots": []}'
+bad funday '{"tz": "UTC", "days": ["Funday"], "slots": []}'
+bad m '{"tz": "UTC", "days": ["M"], "slots": []}'
+bad noslots "{$ok, \"slots\": []}"
+bad noid "{$ok, \"slots\": [{\"start\": \"08:00\", \"minutes\": 5}]}"
+bad sameid "{$ok, \"slots\": [$slot, $slot]}"
+bad badstart "{$ok, \"slots\": [{\"id\": \"s\", \"start\": \"8h\", \"minutes\": 5}]}"
+bad nominutes "{$ok, \"slots\": [{\"id\": \"s\", \"start\": \"08:00\"}]}"
+run -out out missing.json dayz.json cmdfail.json cmdjunk.json notz.json badtz.json nodays.json \
+  funday.json m.json noslots.json noid.json sameid.json badstart.json nominutes.json long.json
+check $st 1 "$out" 'nudges: missing.json: open missing.json: no such file or directory
+nudges: dayz.json: json: unknown field "dayz"
+nudges: cmdfail.json: days_cmd: exit status 3
+nudges: cmdjunk.json: days_cmd: want a JSON array of day names, got "nope"
+nudges: notz.json: no tz
+nudges: badtz.json: unknown time zone Nowhere/Land
+nudges: nodays.json: no days: give days or days_cmd
+nudges: funday.json: unknown day "Funday"
+nudges: m.json: unknown day "M"
+nudges: noslots.json: no slots
+nudges: noid.json: slot "": a slot needs its own id
+nudges: sameid.json: slot "s": a slot needs its own id
+nudges: badstart.json: slot s: start "8h": want HH:MM
+nudges: nominutes.json: slot s: minutes must be more than 0
+out/long.ics (Mon, UTC)
+  08:00 +1m  T'
+
+# An output folder that can't be made, or written to
+print >file
+run -out file long.json
+check $st 1 "$out" "nudges: mkdir file: not a directory"
+mkdir ro && chmod a-w ro
+run -out ro long.json
+check $st 1 "$out" "nudges: long.json: open ro/long.ics: permission denied"
+
+print -r -- "nudges-test: ok"
