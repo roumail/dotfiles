@@ -3,6 +3,7 @@
 Rules and skills for coding agent CLIs (Copilot CLI, Claude Code), set up by
 `install.sh`. The rules reach an agent only through vim-prompts' `:Ai`
 ([Rules](#rules)).
+What to type for each kind of task is in the [cheat sheet](cheatsheet.md).
 
 | Path | What it is | Installed as |
 | --- | --- | --- |
