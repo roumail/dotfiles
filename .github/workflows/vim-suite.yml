@@ -3,8 +3,11 @@ name: vim-suite
 # Every pull request that changes the Vim config runs vimoured/vim-suite with
 # the dotfiles at its head commit: every plugin's spec against this config,
 # then the smoke test (every plugin Plugged, a real Vim started on a
-# terminal, no errors). The ruleset on main requires the gate job, which
-# passes when the suite passed or had nothing to run for.
+# terminal, no errors). Every pull request also runs the secrets job: its
+# commits' emails against identity.allowed, and gitleaks over their patches
+# (the push-guard hook's checks, for pushes that skipped the hook). The
+# ruleset on main requires the gate job, which passes when the secrets job
+# passed and the suite passed or had nothing to run for.
 on: pull_request
 
 permissions:
@@ -39,14 +42,50 @@ jobs:
     needs: changes
     if: needs.changes.outputs.vim == 'true'
     uses: vimoured/vim-suite/.github/workflows/suite.yml@main
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Commit emails in identity.allowed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -f
+          allowed=$(git config -f .config/shell/dots/public.gitconfig --get-all identity.allowed)
+          bad=$(git log --format='%h %ae %ce' "$BASE..$HEAD" | while read -r h a c; do
+            for e in "$a" "$c"; do
+              ok=
+              for p in $allowed; do case $e in ($p) ok=1 ;; esac; done
+              [ -z "$ok" ] && echo "$h: $e"
+            done
+          done | sort -u)
+          [ -z "$bad" ] || { echo "Emails identity.allowed doesn't list:"; echo "$bad"; exit 1; }
+      # The binary, not gitleaks-action: pinned and checksummed
+      - name: gitleaks
+        env:
+          VERSION: 8.30.1
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          tar=gitleaks_${VERSION}_linux_x64.tar.gz
+          url=https://github.com/gitleaks/gitleaks/releases/download/v$VERSION
+          curl -fsSLO "$url/$tar" -O "$url/gitleaks_${VERSION}_checksums.txt"
+          grep " $tar\$" "gitleaks_${VERSION}_checksums.txt" | sha256sum -c -
+          tar -xzf "$tar" gitleaks
+          ./gitleaks git -v --no-banner --redact --log-opts="$BASE..$HEAD" .
   gate:
-    needs: [changes, vim-suite]
+    needs: [changes, vim-suite, secrets]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - env:
           CHANGES: ${{ needs.changes.result }}
           SUITE: ${{ needs.vim-suite.result }}
+          SECRETS: ${{ needs.secrets.result }}
         run: |
-          echo "changes: $CHANGES, vim-suite: $SUITE"
-          [ "$CHANGES" = success ] && { [ "$SUITE" = success ] || [ "$SUITE" = skipped ]; }
+          echo "changes: $CHANGES, vim-suite: $SUITE, secrets: $SECRETS"
+          [ "$CHANGES" = success ] && [ "$SECRETS" = success ] &&
+            { [ "$SUITE" = success ] || [ "$SUITE" = skipped ]; }
