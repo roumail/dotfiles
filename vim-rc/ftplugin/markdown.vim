@@ -10,6 +10,9 @@ setlocal wrap linebreak textwidth=0
 autocmd BufWinEnter <buffer> ++once setlocal syntax=
 setlocal syntax=
 
+" gf on a link to a section, file.md#section, opens the file (:help gf)
+setlocal includeexpr=substitute(v:fname,'#.*','','')
+
 " Coming from instant markdown, which uses a browser
 ":InstantMarkdownPreview to start and :InstantMarkdownStop
 let g:instant_markdown_autostart = 0
