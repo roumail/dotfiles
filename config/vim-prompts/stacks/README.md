@@ -45,7 +45,8 @@ A stack is one folder; everything it needs outside the repo comes from an
 example in it. `install.sh` links the folder into `~/.config/vim-prompts/`
 and copies each `stacks/<stack>/*.example` into `local/` without the
 `.example` (`python-local.md.example` → `local/python-local.md`), unless that
-file is there already. Edit the copy: `local/` is ignored, so it stays on
+file is there already and edited: an unedited copy of an older example is
+updated. Edit the copy: `local/` is ignored, so it stays on
 this machine. A copy left as the example says nothing worth following, and
 an empty one is not sent.
 
@@ -64,8 +65,8 @@ git config -f ~/.gitconfig.local \
   'includeIf.gitdir:~/projects/acme/.path' ~/.config/vim-prompts/stacks/python/stack.gitconfig
 ```
 
-`git config --show-origin --get-regexp '^vim-prompts\.'` and `:AiPersonas`
-show which stack each value comes from.
+`git config --show-origin --get-regexp '^vim-prompts\.'`, `:AiRules` and
+`:AiPersonas` show which stack each value comes from.
 
 ## Adding a stack
 
