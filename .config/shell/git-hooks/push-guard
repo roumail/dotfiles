@@ -1,0 +1,56 @@
+#!/bin/sh
+# Refuses a push that would publish a secret or a wrong identity. For each
+# branch or tag pushed, it checks the commits the remote doesn't have yet:
+#  - identity: when identity.allowed is set (see dots/public.gitconfig), every
+#    author and committer email must match one of its globs;
+#  - secrets: gitleaks scans their patches, if it is installed (a warning
+#    otherwise; CI scans pull requests either way).
+# Registered for pre-push in ~/.gitconfig (hook.push-guard); off in one
+# repository with git config hook.push-guard.enabled false
+set -f   # identity.allowed holds globs: no pathname expansion
+remote=$1
+allowed=$(git config --get-all identity.allowed)
+status=0
+allowed() {
+  for p in $allowed; do
+    # shellcheck disable=SC2254
+    case $1 in $p) return 0 ;; esac
+  done
+  return 1
+}
+refuse() {
+  [ $status = 0 ] && echo "push-guard (pre-push hook, $0):" >&2
+  printf '%s\n' "$@" >&2
+  status=1
+}
+while read -r ref sha remote_ref remote_sha; do
+  case $sha in *[!0]*) ;; *) continue ;; esac   # a deletion
+  case $ref in
+    refs/*) what=${ref#refs/*/} ;;
+    *) what="$(git rev-parse --short "$sha") (to ${remote_ref#refs/*/})" ;;
+  esac
+  # New to the remote: not on any of its branches we know of
+  new=$(git rev-list "$sha" --not --remotes="$remote" --)
+  [ -z "$new" ] && continue
+  if [ -n "$allowed" ]; then
+    bad=$(for c in $new; do
+      for e in $(git log -1 --format='%ae %ce' "$c"); do
+        allowed "$e" || echo "  $(git log -1 --format='%h %s' "$c"): $e"
+      done
+    done | sort -u)
+    [ -n "$bad" ] && refuse "push refused: $what has commits by an email identity.allowed doesn't list:" "$bad" \
+      "Fix user.email, then rewrite those commits (git rebase -r --exec 'git commit --amend --no-edit --reset-author' <base>) and push again."
+  fi
+  if command -v gitleaks >/dev/null 2>&1; then
+    # --not --remotes as the log's range: the same commits as above
+    if ! out=$(gitleaks git -v --no-banner --redact --log-level error \
+        --log-opts="$sha --not --remotes=$remote" . 2>&1); then
+      refuse "push refused: gitleaks found secrets in $what:" "$out" \
+        "Remove them from those commits (and rotate them if they were real), then push again."
+    fi
+  elif [ -z "$warned" ]; then
+    echo "push-guard: gitleaks not installed, secrets not scanned (brew install gitleaks)" >&2
+    warned=1
+  fi
+done
+exit $status

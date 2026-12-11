@@ -139,6 +139,10 @@ install_dotconfig_dirs() {
   command -v pandoc >/dev/null 2>&1 && command -v xelatex >/dev/null 2>&1 ||
     echo "  ⚠ pandoc/xelatex not found: brew install pandoc && brew install --cask basictex (handoff build needs them, plus: sudo tlmgr install attachfile2)"
 
+  # push-guard, the pre-push hook in .gitconfig, scans for secrets with it
+  command -v gitleaks >/dev/null 2>&1 ||
+    echo "  ⚠ gitleaks not found: brew install gitleaks (the push-guard hook scans pushes with it)"
+
   link_file "$DOT_CONFIG_SRC/starship/starship.toml" "$DOT_CONFIG_DST/starship.toml"
   link_file "$DOT_CONFIG_SRC/ty/ty.toml" "$DOT_CONFIG_DST/ty/ty.toml"
   link_file "$DOT_CONFIG_SRC/opencode/opencode.json" "$DOT_CONFIG_DST/opencode/opencode.json"

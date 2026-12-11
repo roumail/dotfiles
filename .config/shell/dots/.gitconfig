@@ -84,6 +84,13 @@
 	command = ~/.config/shell/git-hooks/review-marks
 	event = pre-push
 
+# Pushes that would publish a secret (gitleaks) or, where identity.allowed is
+# set, an email it doesn't list, are refused. Off in one repo:
+# git config hook.push-guard.enabled false
+[hook "push-guard"]
+	command = ~/.config/shell/git-hooks/push-guard
+	event = pre-push
+
 # vim-prompts: rules for every :Ai ask (config/agents/README.md#rules)
 [vim-prompts]
 	rules = ~/.config/vim-prompts/git.md
@@ -98,4 +105,13 @@
 # Last, so it wins over the machine's default identity in ~/.gitconfig.local.
 [includeIf "gitdir:~/projects/personal/"]
 	path = ~/.config/shell/dots/personal.gitconfig
+	path = ~/.config/shell/local/personal.gitconfig
+
+# Public repos (github.com/roumail), on every machine, whatever folder they
+# are in: the personal email, and the emails push-guard lets through.
+[includeIf "hasconfig:remote.*.url:git@github.com:roumail/**"]
+	path = ~/.config/shell/dots/public.gitconfig
+	path = ~/.config/shell/local/personal.gitconfig
+[includeIf "hasconfig:remote.*.url:https://github.com/roumail/**"]
+	path = ~/.config/shell/dots/public.gitconfig
 	path = ~/.config/shell/local/personal.gitconfig

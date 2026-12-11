@@ -1,0 +1,113 @@
+#!/bin/zsh
+# Tests git-hooks/push-guard registered as ~/.gitconfig registers it, pushing
+# from a throwaway repository to a bare one. Needs git 2.54 or newer (hooks
+# in config); the secrets cases need gitleaks and are skipped without it.
+set -e
+hook=${0:A:h:h}/git-hooks/push-guard
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=$tmp/gitconfig
+git config --global user.name t
+git config --global user.email me@home.org
+git config --global init.defaultBranch main
+git config --global hook.push-guard.command "$hook"
+git config --global hook.push-guard.event pre-push
+git init -q --bare "$tmp/remote.git"
+git init -q "$tmp/repo"
+cd "$tmp/repo"
+git remote add origin "$tmp/remote.git"
+git config identity.allowed 'me@home.org'
+git config --add identity.allowed '*+me@users.noreply.github.com'
+
+check() {
+  [[ $1 == "$2" && $3 == "$4" ]] && return
+  print -r -- "FAILED: expected status $2 and output:"
+  print -r -- "$4"
+  print -r -- "got status $1 and output:"
+  print -r -- "$3"
+  exit 1
+}
+
+# The hook's output, without the warning when gitleaks is missing and git's
+# own error lines
+push() {
+  git push -q "$@" 2>&1 | grep -v -e '^push-guard: gitleaks not installed' \
+    -e '^error: failed to push' -e '^To ' -e '^ ! \[remote rejected\]' \
+    -e '^ ! \[rejected\]' || true
+  return $pipestatus[1]
+}
+commit() { git add -A && git commit -qm "$1" }
+amend_hint="Fix user.email, then rewrite those commits (git rebase -r --exec 'git commit --amend --no-edit --reset-author' <base>) and push again."
+
+# Allowed emails push, a glob among them
+print a >a.txt
+commit one
+print b >b.txt
+git add -A
+GIT_COMMITTER_EMAIL=1+me@users.noreply.github.com git commit -qm two
+out=$(push origin main) && st=0 || st=$?
+check $st 0 "$out" ''
+
+# An author not allowed is refused, and named; nothing is pushed
+print c >c.txt
+GIT_AUTHOR_EMAIL=x@other.org git add -A
+GIT_AUTHOR_EMAIL=x@other.org git commit -qm three
+out=$(push origin main) && st=0 || st=$?
+check $st 1 "$out" "push-guard (pre-push hook, $hook):
+push refused: main has commits by an email identity.allowed doesn't list:
+  $(git log -1 --format=%h) three: x@other.org
+$amend_hint"
+[[ $(git -C "$tmp/remote.git" log -1 --format=%s main) == two ]]
+
+# So is a committer, on a branch pushed by name
+git switch -qc topic main~1
+print d >d.txt
+git add -A
+GIT_COMMITTER_EMAIL=x@other.org git commit -qm four
+out=$(push origin topic) && st=0 || st=$?
+check $st 1 "$out" "push-guard (pre-push hook, $hook):
+push refused: topic has commits by an email identity.allowed doesn't list:
+  $(git log -1 --format=%h) four: x@other.org
+$amend_hint"
+
+# Commits the remote already has aren't checked again
+git push -q --no-verify origin topic
+git switch -q main
+git reset -q --hard topic
+print e >e.txt
+commit five
+out=$(push origin main) && st=0 || st=$?
+check $st 0 "$out" ''
+
+# Without identity.allowed, any email pushes
+git config --unset-all identity.allowed
+print f >f.txt
+git add -A
+GIT_AUTHOR_EMAIL=x@other.org git commit -qm six
+out=$(push origin main) && st=0 || st=$?
+check $st 0 "$out" ''
+
+# A secret is refused (put together, so this file has none)
+if command -v gitleaks >/dev/null; then
+  print -r -- "aws_access_key_id = AKIA""QYLPMN5HZ3BCTGE6" >creds.ini
+  commit seven
+  out=$(push origin main) && st=0 || st=$?
+  [[ $st == 1 && $out == *'push refused: gitleaks found secrets in main:'* &&
+     $out == *'RuleID:'*'aws-access-token'* && $out != *QYLPMN5HZ3BCTGE6* ]] ||
+    check $st 1 "$out" '(a gitleaks finding for creds.ini, redacted)'
+  [[ $(git -C "$tmp/remote.git" log -1 --format=%s main) == six ]]
+  git reset -q --hard HEAD~1
+else
+  print -r -- 'push-guard-hook-test: gitleaks not installed, secrets cases skipped'
+fi
+
+# Off in one repository
+git config identity.allowed me@home.org
+print g >g.txt
+git add -A
+GIT_AUTHOR_EMAIL=x@other.org git commit -qm eight
+git config hook.push-guard.enabled false
+out=$(push origin main) && st=0 || st=$?
+check $st 0 "$out" ''
+
+print -r -- 'push-guard-hook-test: all passed'
