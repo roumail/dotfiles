@@ -12,7 +12,6 @@ Rules and skills for coding agent CLIs (Copilot CLI, Claude Code), set up by
 | `local/AGENTS.md` | Empty, like `AGENTS.md` (gitignored) | Appended to the instructions above |
 | `local/skills/` | This machine's own skills (gitignored) | Linked with the shared ones |
 | `../vim-prompts/` | The rules, for vim-prompts | Linked into `~/.config/vim-prompts/` |
-| `../claude/examples/guard-git.py` | Example hook for Claude Code: blocks pushes `agents.push` doesn't allow, and PRs | Not installed; its docstring says how |
 
 ## On a fresh machine
 
@@ -67,9 +66,7 @@ attribution.
 
 **What enforces it.** Nothing: asked through `:Ai`, an agent is told to
 check `agents.push` before pushing ([Rules](#rules)); started any other way,
-it isn't told. `../claude/examples/guard-git.py` is a Claude Code hook that
-blocks what the policy doesn't allow, whatever the agent was told; it isn't
-installed. Claude Code's attribution is off in `settings.json` either way.
+it isn't told. Claude Code's attribution is off in `settings.json` either way.
 
 ## Rules
 
