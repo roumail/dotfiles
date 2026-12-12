@@ -1,6 +1,6 @@
 ---
 name: publish-cv
-description: Publish a new version of the user's public CV, on the markdown-cv page, its released PDF and the PDF on www.rohailtaimour.com, or build a CV PDF for one job application. Use when the user asks to push, publish, release or update their CV or resume, asks how to, or wants a CV built for an application. Not for website posts or a website release.
+description: Publish a new version of the user's public CV, the web page and PDF on www.rohailtaimour.com and the download on GitHub, or build a CV PDF for one job application. Use when the user asks to push, publish, release or update their CV or resume, asks how to, or wants a CV built for an application. Not for website posts or a website release.
 ---
 
 # Publish the CV
@@ -40,19 +40,18 @@ repository's releases; its README says how to install it.
 3. **Commit** the changed files in `data/` by name. `cv` refuses to
    publish while anything is uncommitted: ask about other changes, don't
    commit them.
-4. **Publish** everywhere, the website included:
+4. **Publish** everywhere:
    ```sh
    cv publish
    ```
-   It can take over five minutes: it ends once www.rohailtaimour.com serves
-   the new PDF. If it fails, report the error and which places already have
-   the new CV; for the website's deploy, `cv` names the command that lists
-   its runs. If it says that a newer `cv` exists, ask before running the
-   install command it prints, then build the preview again: the design may
-   have changed.
+   It usually takes about a minute, at most five: it ends once
+   www.rohailtaimour.com serves the new PDF. If it fails, report the error
+   and which places already have the new CV. If it says that a newer `cv`
+   exists, ask before running the install command it prints, then build the
+   preview again: the design may have changed.
 5. **Report** what was committed, and the links:
-   https://www.rohailtaimour.com/uploads/resume.pdf and
-   https://www.rohailtaimour.com/markdown-cv/ (takes a few minutes to update).
+   https://www.rohailtaimour.com/markdown-cv/resume.pdf and
+   https://www.rohailtaimour.com/markdown-cv/.
 
 ## A CV for one application
 
