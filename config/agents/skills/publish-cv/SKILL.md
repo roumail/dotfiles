@@ -17,36 +17,39 @@ application, which stays on this machine.
 
 The checkout is `~/home/2_AREAS/work/CV-APPLICATIONS/cv-data`; if it isn't
 there, ask where it is. Its README, "Building and publishing the CV", is the
-reference: where it or `scripts/cv.sh` differs from this skill, follow them
-and say so.
+reference: where it or `cv -h` differs from this skill, follow them and say so.
+The `cv` command comes from the [resume](https://github.com/roumail/resume)
+repository's releases; its README says how to install it.
 
 ## Steps
 
 1. **Check the start.** In `cv-data`, `git status -sb` and
    `git config --get agents.push`. The public CV is published from `main`,
    and publishing pushes `main`: stop and say so when `agents.push` isn't
-   `main`. The template comes from the `resume` repository's `main` on
-   GitHub: if the sibling `resume` checkout has uncommitted or unpushed
-   changes, say that they won't be in this CV.
+   `main`. The templates are inside `cv`: if the sibling `resume` checkout
+   has changes that aren't released (`git log $(cv version)..`, or
+   uncommitted), say that they won't be in this CV.
 2. **Look before it's public.** Show the user what changes, committed
    (`git log -p origin/main..main -- data`) and not (`git diff -- data`).
    Point out any phone number or home address. Build a preview and give its
    path:
    ```sh
-   scripts/cv.sh build preview
+   cv build preview
    ```
    Ask for a go-ahead, for the commit and the publish together.
-3. **Commit** the changed files in `data/` by name. The script refuses to
+3. **Commit** the changed files in `data/` by name. `cv` refuses to
    publish while anything is uncommitted: ask about other changes, don't
    commit them.
 4. **Publish** everywhere, the website included:
    ```sh
-   scripts/cv.sh publish
+   cv publish
    ```
    It can take over five minutes: it ends once www.rohailtaimour.com serves
    the new PDF. If it fails, report the error and which places already have
-   the new CV; for the website's deploy, the script names the command that
-   lists its runs.
+   the new CV; for the website's deploy, `cv` names the command that lists
+   its runs. If it says that a newer `cv` exists, ask before running the
+   install command it prints, then build the preview again: the design may
+   have changed.
 5. **Report** what was committed, and the links:
    https://www.rohailtaimour.com/uploads/resume.pdf and
    https://www.rohailtaimour.com/markdown-cv/ (takes a few minutes to update).
@@ -56,7 +59,7 @@ and say so.
 From the branch the user names, or the current one:
 
 ```sh
-scripts/cv.sh build <name>
+cv build <name>
 ```
 
 Give the user the path it prints. Nothing goes online: don't push the branch
