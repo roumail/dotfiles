@@ -204,12 +204,14 @@ _ai() {
     # On VimEnter, once netrw has listed the directory: closing the draft goes
     # back to that listing (kept loaded, or it comes back blank). The draft's
     # split is made the only window as it opens, before Vim can draw it.
+    # shortmess F: no '"." is a directory' on the blank screen until then.
+    # airline: its status line from the start, not the draft's drawn over it.
     AiDraft*)
-      vim . +'augroup aid_only' \
+      vim --cmd 'set shortmess+=F' . +'augroup aid_only' \
         +'autocmd VimEnter * ++once setlocal bufhidden=hide' \
         +'autocmd WinNew * ++once only' +'augroup END' \
         +"autocmd VimEnter * ++once ++nested $cmd" \
-        +'autocmd VimEnter * ++once autocmd! aid_only' ;;
+        +'autocmd VimEnter * ++once autocmd! aid_only | set shortmess-=F | silent! doautocmd <nomodeline> airline WinEnter' ;;
     *) vim . +"$cmd" ;;
   esac
 }
