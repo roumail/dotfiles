@@ -6,6 +6,5 @@
 [user]
 	email = 32498483+roumail@users.noreply.github.com
 [identity]
-	allowed = rohail.taimour@gmail.com
 	allowed = *+roumail@users.noreply.github.com
 	allowed = noreply@github.com
