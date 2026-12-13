@@ -101,14 +101,17 @@
 
 # Last, so it wins over the machine's default identity in ~/.gitconfig.local.
 [includeIf "gitdir:~/projects/personal/"]
+	path = ~/.config/shell/dots/public.gitconfig
 	path = ~/.config/shell/dots/personal.gitconfig
-	path = ~/.config/shell/local/personal.gitconfig
 
-# Public repos (github.com/roumail), on every machine, whatever folder they
-# are in: the personal email, and the emails push-guard lets through.
+# Public repos (github.com/roumail and github.com/vimoured), on every machine,
+# whatever folder they are in: the noreply email, and the emails push-guard
+# lets through.
 [includeIf "hasconfig:remote.*.url:git@github.com:roumail/**"]
 	path = ~/.config/shell/dots/public.gitconfig
-	path = ~/.config/shell/local/personal.gitconfig
 [includeIf "hasconfig:remote.*.url:https://github.com/roumail/**"]
 	path = ~/.config/shell/dots/public.gitconfig
-	path = ~/.config/shell/local/personal.gitconfig
+[includeIf "hasconfig:remote.*.url:git@github.com:vimoured/**"]
+	path = ~/.config/shell/dots/public.gitconfig
+[includeIf "hasconfig:remote.*.url:https://github.com/vimoured/**"]
+	path = ~/.config/shell/dots/public.gitconfig

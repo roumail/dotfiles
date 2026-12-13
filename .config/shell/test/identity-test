@@ -1,0 +1,48 @@
+#!/bin/zsh
+# Tests which email the real .gitconfig gives a repository, from its remote,
+# in a throwaway home whose own files set other emails. Needs git 2.36 or
+# newer (hasconfig includes).
+set -e
+shell=${0:A:h:h}
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+unset GIT_CONFIG_GLOBAL XDG_CONFIG_HOME
+unset GIT_AUTHOR_EMAIL GIT_COMMITTER_EMAIL EMAIL
+export HOME=$tmp/home GIT_CONFIG_NOSYSTEM=1
+noreply=32498483+roumail@users.noreply.github.com
+mkdir -p "$HOME/.config/shell/local" "$HOME/projects/personal"
+ln -s "$shell/dots" "$HOME/.config/shell/dots"
+ln -s "$shell/git-hooks" "$HOME/.config/shell/git-hooks"
+ln -s "$shell/dots/.gitconfig" "$HOME/.gitconfig"
+git config --file "$HOME/.gitconfig.local" user.email me@work.example
+# Left by older dotfiles: no longer read
+git config --file "$HOME/.config/shell/local/personal.gitconfig" user.email me@home.example
+
+check() {
+  [[ $2 == "$3" ]] && return
+  print -r -- "FAILED: $1: expected $3, got $2"
+  exit 1
+}
+
+# A new repository, with that remote if one is given
+repo() {
+  git init -q "$1"
+  cd "$1"
+  [[ -z $2 ]] || git remote add origin "$2"
+}
+
+n=0
+for url in git@github.com:roumail/x.git https://github.com/roumail/x.git \
+    git@github.com:vimoured/x.git https://github.com/vimoured/x.git; do
+  repo "$tmp/personal$((++n))" $url
+  check $url "$(git config user.email)" $noreply
+done
+
+repo "$HOME/projects/personal/x"
+check 'in ~/projects/personal' "$(git config user.name) $(git config user.email)" "roumail $noreply"
+
+# Elsewhere the machine's own identity holds, and nothing is refused for it
+repo "$tmp/work" git@github.com:company/x.git
+check 'a work repository' "$(git config user.email)" me@work.example
+check 'a work repository, identity.allowed' "$(git config --get-all identity.allowed || true)" ''
+print -r -- 'identity-test: all passed'

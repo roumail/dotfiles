@@ -1,6 +1,10 @@
-# For repos with a remote on github.com/roumail (public), on every machine:
-# included by .gitconfig. The push-guard pre-push hook refuses commits whose
-# author or committer email is not one of these (globs).
+# Identity for personal repos, on every machine: included by .gitconfig for
+# repos with a remote on github.com/roumail or github.com/vimoured. The
+# address is GitHub's noreply one, so commits don't publish a real email. The
+# push-guard pre-push hook refuses commits whose author or committer email is
+# not one of identity.allowed (globs).
+[user]
+	email = 32498483+roumail@users.noreply.github.com
 [identity]
 	allowed = rohail.taimour@gmail.com
 	allowed = *+roumail@users.noreply.github.com
