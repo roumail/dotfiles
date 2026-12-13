@@ -178,7 +178,8 @@ preexec_functions+=(__wezterm_custom_preexec)
 #   ai why is the build slow   the rules and your question
 #   ai /review #changes        a persona instead of /default, a #source
 #   ai @README.md tidy this    files to read, as :Ai takes them
-# aid takes the same and opens it as an :AiDraft, to go on writing the ask; :wq sends.
+# aid takes the same and opens it as an :AiDraft, alone in the window, to go on
+# writing the ask; :wq sends.
 # #comments has nothing here: review comments live in a running Vim
 # (:Comment, :CommentsLoad), and this Vim is new. Use :Ai in that Vim.
 # In zsh the rest of the line goes as typed, as in Vim: no quoting, an
@@ -196,8 +197,18 @@ _ai() {
   # `vim .` rather than a bare vim: Fugitive finds the repository from a
   # buffer, and #changes and #diff_pairs have nothing without one.
   case "${1:-}" in
-    /*) vim . +"$cmd $*" ;;
-    *) vim . +"$cmd /default $*" ;;
+    /*) cmd="$cmd $*" ;;
+    *) cmd="$cmd /default $*" ;;
+  esac
+  case "$cmd" in
+    # On VimEnter, once netrw has listed the directory: closing the draft goes
+    # back to that listing (kept loaded, or it comes back blank), and an :only
+    # before it leaves an empty tab behind when the agent ends
+    AiDraft*)
+      vim . +'autocmd VimEnter * ++once setlocal bufhidden=hide' \
+        +"autocmd VimEnter * ++once ++nested $cmd" \
+        +'autocmd VimEnter * ++once only' ;;
+    *) vim . +"$cmd" ;;
   esac
 }
 
