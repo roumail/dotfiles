@@ -202,12 +202,14 @@ _ai() {
   esac
   case "$cmd" in
     # On VimEnter, once netrw has listed the directory: closing the draft goes
-    # back to that listing (kept loaded, or it comes back blank), and an :only
-    # before it leaves an empty tab behind when the agent ends
+    # back to that listing (kept loaded, or it comes back blank). The draft's
+    # split is made the only window as it opens, before Vim can draw it.
     AiDraft*)
-      vim . +'autocmd VimEnter * ++once setlocal bufhidden=hide' \
+      vim . +'augroup aid_only' \
+        +'autocmd VimEnter * ++once setlocal bufhidden=hide' \
+        +'autocmd WinNew * ++once only' +'augroup END' \
         +"autocmd VimEnter * ++once ++nested $cmd" \
-        +'autocmd VimEnter * ++once only' ;;
+        +'autocmd VimEnter * ++once autocmd! aid_only' ;;
     *) vim . +"$cmd" ;;
   esac
 }
