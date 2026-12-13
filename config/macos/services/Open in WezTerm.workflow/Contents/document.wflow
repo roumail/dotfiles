@@ -60,10 +60,10 @@
 				<dict>
 					<key>COMMAND_STRING</key>
 					<string># A WezTerm window in each folder selected in Finder; for a file, in its folder.
-# open -n: "wezterm start" hands over to a WezTerm already running, or becomes it
+# Each in a process of its own: windows of one process switch workspace together
 for f in "$@"; do
   [ -d "$f" ] || f=$(dirname "$f")
-  open -na WezTerm --args start --cwd "$f"
+  open -na WezTerm --args start --always-new-process --cwd "$f"
 done
 </string>
 					<key>CheckedForUserDefaultShell</key>
