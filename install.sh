@@ -212,6 +212,32 @@ install_agent_instructions() {
   done
 }
 
+# Finder's right-click actions (Quick Actions). Copied, not linked, so one
+# doesn't vanish from the menu with the checkout it came from
+install_macos_services() {
+  [ "$(uname)" = Darwin ] || return 0
+  echo "Installing Finder quick actions..."
+  local src target changed=
+  for src in "$DOT_CONFIG_SRC"/macos/services/*.workflow; do
+    [ -d "$src" ] || continue
+    target="$HOME/Library/Services/$(basename "$src")"
+    if diff -rq "$src" "$target" >/dev/null 2>&1; then
+      echo "  ✓ $(basename "$target") already up to date"
+      continue
+    fi
+    if [ -e "$target" ] && ! backup_file mv "$target"; then
+      echo "  ✗ Backup failed, left untouched: $target" >&2
+      continue
+    fi
+    mkdir -p "$HOME/Library/Services"
+    cp -R "$src" "$target"
+    changed=1
+    echo "  ✓ Installed $(basename "$target")"
+  done
+  # Have macOS read them now rather than at the next login
+  [ -z "$changed" ] || /System/Library/CoreServices/pbs -update || true
+}
+
 # Create ~/.config if it doesn't exist
 mkdir -p "$DOT_CONFIG_DST"
 
@@ -275,6 +301,9 @@ esac
 
 echo ""
 install_dotconfig_dirs
+
+echo ""
+install_macos_services
 
 echo ""
 

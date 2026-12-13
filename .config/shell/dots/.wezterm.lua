@@ -224,6 +224,27 @@ wezterm.on('update-status', function(window, pane)
   apply_tab_colors(window)
 end)
 
+-- A window in a WezTerm process of its own, in the pane's directory. Windows
+-- of one process share the active workspace: switching project in one
+-- switches them all.
+local function new_process(window, pane)
+  local cwd = pane:get_current_working_dir()
+  local args
+  if wezterm.target_triple:find("darwin") then
+    args = { "open", "-na", "WezTerm", "--args" }
+  else
+    args = { wezterm.executable_dir .. "/wezterm-gui" }
+  end
+  for _, arg in ipairs({ "start", "--always-new-process" }) do
+    table.insert(args, arg)
+  end
+  if cwd then
+    table.insert(args, "--cwd")
+    table.insert(args, cwd.file_path)
+  end
+  wezterm.background_child_process(args)
+end
+
 local my_keys = {
   {
     key = "p",
@@ -274,7 +295,10 @@ local my_keys = {
   {
     key = "N",
     mods = "LEADER|SHIFT",
-    action = wezterm.action.SpawnCommandInNewWindow { domain = "CurrentPaneDomain" },
+    -- On Windows the pane's directory is WSL's, which --cwd can't take
+    action = wezterm.target_triple:find("windows")
+      and wezterm.action.SpawnCommandInNewWindow { domain = "CurrentPaneDomain" }
+      or wezterm.action_callback(new_process),
   },
   -- Scroll up/down to previous/next prompt
   {
