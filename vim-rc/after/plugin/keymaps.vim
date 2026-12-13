@@ -60,8 +60,9 @@ nnoremap <leader>,n <Cmd>vertical term ++kill=term notes.sh<CR>
 
 " open tab in terminal
 nnoremap <leader>ot :tab term ++kill=term<CR>
-" Open current buffer in new tab
-nnoremap <silent> <leader>tt :tab split<CR>
+" Open current buffer in new tab. In netrw :Texplore: after :tab split the new
+" window has no w:netrw_treetop, and <CR> in the tree fails with E121
+nnoremap <silent> <expr> <leader>tt &filetype ==# 'netrw' ? ':Texplore<CR>' : ':tab split<CR>'
 
 " Save session - load session
 " nnoremap <leader>ss :mksession! Session.vim<CR>
