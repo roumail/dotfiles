@@ -57,7 +57,7 @@ check $st 1 "$out" "push-guard (pre-push hook, $hook):
 push refused: main has commits by an email identity.allowed doesn't list:
   $(git log -1 --format=%h) three: x@other.org
 $amend_hint"
-[[ $(git -C "$tmp/remote.git" log -1 --format=%s main) == two ]]
+[[ $(git --git-dir="$tmp/remote.git" log -1 --format=%s main) == two ]]
 
 # So is a committer, on a branch pushed by name
 git switch -qc topic main~1
@@ -95,7 +95,7 @@ if command -v gitleaks >/dev/null; then
   [[ $st == 1 && $out == *'push refused: gitleaks found secrets in main:'* &&
      $out == *'RuleID:'*'aws-access-token'* && $out != *QYLPMN5HZ3BCTGE6* ]] ||
     check $st 1 "$out" '(a gitleaks finding for creds.ini, redacted)'
-  [[ $(git -C "$tmp/remote.git" log -1 --format=%s main) == six ]]
+  [[ $(git --git-dir="$tmp/remote.git" log -1 --format=%s main) == six ]]
   git reset -q --hard HEAD~1
 else
   print -r -- 'push-guard-hook-test: gitleaks not installed, secrets cases skipped'

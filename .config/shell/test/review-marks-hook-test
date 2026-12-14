@@ -49,7 +49,7 @@ push refused: the code in main has 2 review marks
   a.py:2: # ${m}:retry): back off
   src/new.js:2: // ${m}): name
 $done"
-check 0 0 "$(git -C ../remote.git log --format=%s main)" one
+check 0 0 "$(git --git-dir=../remote.git log --format=%s main)" one
 
 # Each ref pushed is checked: a new branch and a tag too
 git switch -qc feature
