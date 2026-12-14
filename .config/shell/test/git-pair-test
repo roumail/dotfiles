@@ -333,7 +333,7 @@ git branch -q -D theirs
 
 ## The <repo>wt/ layout: a bare repository, its worktrees beside it
 git clone -q --bare $tmp/r $tmp/bw/.bare
-git -C $tmp/bw/.bare worktree add -q $tmp/bw/main main
+git --git-dir=$tmp/bw/.bare worktree add -q $tmp/bw/main main
 cd $tmp/bw/main
 check 0 0 "$(git pair list all-worktrees | cut -f1,2)" "$tmp/bw/main	-"
 check 0 0 "$(git pair list all-worktrees | cut -f3- | ago)" "$(printf '\033[33m \033[0m \033[1mmain\033[0m \033[32mN seconds ago\033[0m \033[2m\033[0m')"

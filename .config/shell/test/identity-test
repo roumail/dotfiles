@@ -56,6 +56,6 @@ git push -q origin HEAD:main 2>/dev/null || check 'push with the noreply email' 
 GIT_AUTHOR_EMAIL=me@home.example git commit -q --allow-empty -m two
 out=$(git push -q origin HEAD:main 2>&1) && check 'push with a real email' pushed refused
 [[ $out == *"two: me@home.example"* ]] || check 'push with a real email' "$out" 'the email named'
-check 'the remote' "$(git -C "$tmp/remote.git" log -1 --format=%s main)" one
+check 'the remote' "$(git --git-dir="$tmp/remote.git" log -1 --format=%s main)" one
 
 print -r -- 'identity-test: all passed'
