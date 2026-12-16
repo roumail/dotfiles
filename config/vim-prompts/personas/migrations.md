@@ -1,5 +1,5 @@
 ---
-context: [here, +style, +comments, +migrations, +database]
+context: [here, +style, +code-comments, +migrations, +database]
 ---
 {rules}
 

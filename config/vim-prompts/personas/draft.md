@@ -1,5 +1,5 @@
 ---
-context: [+style, +comments, +testing, +running-tests, +iterate, +test-setup?]
+context: [+style, +code-comments, +testing, +running-tests, +iterate, +test-setup?]
 mode: agent
 ---
 {rules}

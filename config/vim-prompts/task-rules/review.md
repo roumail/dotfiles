@@ -15,7 +15,7 @@ Review as I do: a colleague reading the change, not a linter. Formatting and lin
   - Is a test still needed, or is it a leftover?
   - Does the change have a test for each behaviour it adds, and for the case it fixes?
 - **Style.** Check the change against the `style` rule: helpers used once, variables used once.
-- **Comments.** Check them against the `comments` rule, and report at their line: ask for the reason behind a non-obvious choice, not for a description of what the code does, and flag comments that will go stale.
+- **Comments.** Check them against the `code-comments` rule, and report at their line: ask for the reason behind a non-obvious choice, not for a description of what the code does, and flag comments that will go stale.
 - **Repository.** Check the change against the repository's description and the rules for every ask (a changelog entry, where they ask for one).
 
 How to say it:

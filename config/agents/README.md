@@ -81,7 +81,7 @@ Copilot in VS Code) gets none of them.
 
 They are kept in `config/vim-prompts/`, which `install.sh` links into
 `~/.config/vim-prompts/`. A file at the top goes with every ask; those in
-`task-rules/` go when an ask names them (`:Ai +comments ...`), on
+`task-rules/` go when an ask names them (`:Ai +code-comments ...`), on
 machines that name the directory as `vim-prompts.task-rules`:
 
 | File | Rules | Applied by |
@@ -89,7 +89,7 @@ machines that name the directory as `vim-prompts.task-rules`:
 | `git.md` | Pushing, PRs, attribution, landing a branch | `~/.gitconfig` (the dotfiles'), for every repo |
 | `shell.md` | Commands that run on macOS and Linux alike: BSD and GNU sed, grep, date | as above |
 | `asks.md` | Reading my asks, looking before acting, facts from the docs, the same setup for both CLIs | as above |
-| `task-rules/comments.md` | When a comment earns its place | `~/.gitconfig.local`, on each machine that wants it; a persona names it (`/draft`, `/review`, `/tests`, `/migrations`) |
+| `task-rules/code-comments.md` | When a comment earns its place | `~/.gitconfig.local`, on each machine that wants it; a persona names it (`/draft`, `/review`, `/tests`, `/migrations`) |
 | `task-rules/testing.md` | How tests are written, in any language | as above |
 | `task-rules/running-tests.md` | The policy for running tests anywhere | as above |
 | `task-rules/style.md` | How code is structured; library code versus application code | as above |
@@ -113,11 +113,11 @@ git config -f ~/.gitconfig.local --add vim-prompts.personas '~/.config/vim-promp
 ```
 
 Name the directory rather than copying its files into another one, so there
-is one copy to edit. A team's task rules keep a `comments.md` of their own
+is one copy to edit. A team's task rules keep a `code-comments.md` of their own
 only if it is meant to differ from this one.
 
 Only `git.md`, `shell.md` and `asks.md` go with every ask: they hold wherever
-the agent is, whatever the task. How code is written (`style`, `comments`,
+the agent is, whatever the task. How code is written (`style`, `code-comments`,
 `testing`) stays in the task rules, sent by the personas that write or review
 code and by `+name`, so a plain `:Ai` question gets none of them and a
 persona gets each once.

@@ -1,5 +1,5 @@
 ---
-context: [+review, +style, +comments, +testing, agent_comments]
+context: [+review, +style, +code-comments, +testing, agent_comments]
 ---
 {base}
 

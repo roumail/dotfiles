@@ -24,7 +24,7 @@ meant, so nothing in it is left to judgment.
 - **List what the agent may change** (a `git pull --ff-only` of a plugin)
   next to what it may not.
 - **Expected output includes every layer I really have:** my own rules
-  (`git.md`, `comments.md`) as well as the group's.
+  (`git.md`, `code-comments.md`) as well as the group's.
 - **Say what an earlier guide already did**, so the agent skips those steps.
 - **Word each claim as the check proves it:** "includes", not "ends with".
 - **Never ask the agent to delete the guide** when it may live outside the

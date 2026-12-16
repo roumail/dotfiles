@@ -1,5 +1,5 @@
 ---
-context: [here, +style, +comments, +testing, +running-tests, +test-setup?]
+context: [here, +style, +code-comments, +testing, +running-tests, +test-setup?]
 ---
 {rules}
 
