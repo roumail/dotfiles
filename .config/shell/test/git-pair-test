@@ -7,6 +7,7 @@ set -e
 shell=${0:A:h:h}
 tmp=${$(mktemp -d):A}
 trap 'rm -rf "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM  # zsh and dash skip the EXIT trap when a signal ends the script
 export HOME=$tmp GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=$tmp/gitconfig NO_COLOR=1
 # This checkout's scripts, not another dotfiles checkout's (git runs git-<name> before an alias).
 # GIT_PAIR_BIN: a folder whose git-pair is tested, such as a worktools build.

@@ -6,6 +6,7 @@ cd "$(dirname "$0")"
 chrome=${DEMO_CHROME:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+trap 'exit 1' HUP INT TERM  # zsh and dash skip the EXIT trap when a signal ends the script
 
 cp deck.qmd "$work/deck.qmd"
 cp ../../custom.scss "$work/custom.scss"
