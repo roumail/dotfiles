@@ -342,6 +342,16 @@ echo ""
 echo "Setting up .config.."
 DOT_CONFIG_SRC="$DOTFILES_DIR/config"
 
+echo ""
+echo "Checking for broken links..."
+# Where the steps above link: their own broken links are pruned already
+report_dangling_links \
+  "$DOT_CONFIG_DST"/{bat,wezterm,slides,handoff,vim-prompts,ty,opencode} \
+  "$DOT_CONFIG_DST/starship.toml" \
+  "$HOME/.claude/settings.json" "$HOME/.claude/hooks" "$HOME/.claude/skills" \
+  "$HOME/.copilot/skills" "$HOME/.vim" "$HOME/.vimrc" "$HOME/.tmux.conf" \
+  "$SHELL_CONFIG_DEST" "$HOME/.inputrc"
+
 if [ ${#FAILED[@]} -gt 0 ]; then
   echo ""
   echo "✗ Installation finished with failures:" >&2

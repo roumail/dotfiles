@@ -152,3 +152,23 @@ prune_dangling_links() {
 done
 }
 
+# Lists the broken symlinks left under the files and directories given, for
+# the user to remove: prune_dangling_links removes only links into the
+# dotfiles, so what is left points elsewhere and isn't install.sh's to delete.
+# vim-plug's clones are skipped
+report_dangling_links() {
+  local path link found=
+  for path in "$@"; do
+    [ -e "$path" ] || [ -L "$path" ] || continue
+    while IFS= read -r -d '' link; do
+      [ -e "$link" ] && continue
+      if [ -z "$found" ]; then
+        echo "  ⚠ Broken links, left for you to remove:"
+        found=1
+      fi
+      echo "    $link -> $(readlink "$link")"
+    done < <(find "$path" -name plugged -prune -o -type l -print0)
+  done
+  [ -n "$found" ] || echo "  ✓ No broken links"
+}
+
