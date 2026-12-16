@@ -17,6 +17,11 @@ bindkey '^[[B'  history-beginning-search-forward
 bindkey '\e^?'  backward-kill-word
 # Alt+d: delete next word (kill-word); vi insert mode has no binding for it
 bindkey '\ed'   kill-word
+# Ctrl+K / Ctrl+U: delete to line end / start, kept off the system clipboard.
+# zsh-vi-mode's Ctrl+U reads its legacy-undo setting "false" as on, so it
+# deletes the whole line and copies it (ZVM_SYSTEM_CLIPBOARD_ENABLED).
+bindkey '^K'    kill-line
+bindkey '^U'    backward-kill-line
 
 # ai and aid (common/functions.sh) take the rest of the line as typed, as
 # :Ai does in Vim: unquoted, zsh would end it at a #source
