@@ -50,7 +50,8 @@ end)
 
 local status_sections = {
   tabline_a = {
-    { function() return mark and mark.glyph or '' end, cond = function() return mark ~= nil end },
+    -- tabline takes a bare function, not one wrapped in a table with options
+    function() return mark and (mark.glyph .. ' ') or '' end,
     'mode',
   },
   tab_active = {
