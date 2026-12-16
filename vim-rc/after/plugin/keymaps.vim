@@ -43,8 +43,15 @@ nnoremap P [P
 " Copy path:line of the cursor; capitals copy the absolute path
 nnoremap <leader>gl :let @+ = expand('%') . ':' . line('.')<CR>:echo "Path:line copied!"<CR>
 nnoremap <leader>gL :let @+ = expand('%:p') . ':' . line('.')<CR>:echo "Absolute path:line copied!"<CR>
-" Glue the clipboard's lines, as a terminal's scrollback broke them, into one
-nnoremap <leader>gj <Cmd>let @+ = substitute(@+, '\n', '', 'g')<CR>
+" Glue lines a terminal broke, as Claude's output wraps a command, into one:
+" each line's indent dropped, joined by a space. Normal mode: the clipboard;
+" visual mode: the selection, copied to the clipboard
+function! s:glue(lines) abort
+  return join(filter(map(a:lines, 'trim(v:val)'), 'v:val !=# ""'), ' ')
+endfunction
+nnoremap <leader>gj <Cmd>let @+ = <SID>glue(split(@+, '\n'))<CR>
+xnoremap <leader>gj <Cmd>let @+ = <SID>glue(getregion(getpos('v'), getpos('.'),
+      \ #{type: mode()}))<Bar>execute "normal! \<lt>Esc>"<Bar>echo 'Glued line copied'<CR>
 nnoremap <leader>rl :source $MYVIMRC<CR>
 
 " Move the window border right/left/down/up, from whichever window, on the
