@@ -338,6 +338,41 @@ def _open_diff(self, paths):
     subprocess.run([os.environ.get("EDITOR") or "vim", "-d", *paths])
     return False
 
+_VDIFF_PREFIX = "pdb-vdiff-"
+_VDIFF_STALE_SECONDS = 24 * 3600
+
+def _vdiff_dir():
+    """One folder per pdb process, emptied on each vdiff and removed at exit.
+
+    The non-blocking viewers read the files after vdiff returns, so a call can't
+    delete its own files; reusing one folder keeps it to a single folder per
+    session. A process that is killed skips atexit, so the first vdiff of a
+    session also removes folders older than a day left by earlier ones."""
+    import atexit
+    import tempfile
+    import time
+    tmpdir = getattr(Pdb, "_vdiff_tmpdir", None)
+    if tmpdir and os.path.isdir(tmpdir):
+        for name in os.listdir(tmpdir):
+            try:
+                os.remove(os.path.join(tmpdir, name))
+            except OSError:
+                pass
+        return tmpdir
+    root = tempfile.gettempdir()
+    cutoff = time.time() - _VDIFF_STALE_SECONDS
+    for name in os.listdir(root):
+        path = os.path.join(root, name)
+        try:
+            if name.startswith(_VDIFF_PREFIX) and os.path.getmtime(path) < cutoff:
+                shutil.rmtree(path, ignore_errors=True)
+        except OSError:
+            pass
+    tmpdir = tempfile.mkdtemp(prefix=_VDIFF_PREFIX)
+    Pdb._vdiff_tmpdir = tmpdir
+    atexit.register(shutil.rmtree, tmpdir, ignore_errors=True)
+    return tmpdir
+
 def do_vdiff(self, arg):
     """vdiff <expected_expr> -- <actual_expr>
     Normalize both sides like pdiff and diff them (expected left, actual right):
@@ -347,8 +382,7 @@ def do_vdiff(self, arg):
     if not exprs:
         return
     import re
-    import tempfile
-    tmpdir = tempfile.mkdtemp(prefix="pdb-vdiff-")
+    tmpdir = _vdiff_dir()
     paths = []
     for i, expr in enumerate(exprs, 1):
         name = re.sub(r"[^A-Za-z0-9_.-]+", "_", expr).strip("_")[:60] or "expr"
@@ -356,9 +390,7 @@ def do_vdiff(self, arg):
         with open(path, "w") as f:
             f.write(_normalize(self._getval(expr)) + "\n")
         paths.append(path)
-    # the non-blocking viewers read the files after we return; leave them to the OS
-    if not _open_diff(self, paths):
-        shutil.rmtree(tmpdir, ignore_errors=True)
+    _open_diff(self, paths)
 
 def do_dir(self, arg):
     """dir [-p] <expression>

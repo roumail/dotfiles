@@ -35,3 +35,5 @@ Hide
 Type ":qa!" Enter
 Sleep 500ms
 Type "tmux -L slides-demo kill-server" Enter
+Sleep 500ms
+Type `cd / && rm -rf "$DEMO"` Enter

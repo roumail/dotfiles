@@ -6,6 +6,7 @@ set -e
 shell=${0:A:h:h}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM  # zsh and dash skip the EXIT trap when a signal ends the script
 unset GIT_CONFIG_GLOBAL XDG_CONFIG_HOME
 unset GIT_AUTHOR_EMAIL GIT_COMMITTER_EMAIL EMAIL
 export HOME=$tmp/home GIT_CONFIG_NOSYSTEM=1

@@ -7,6 +7,7 @@ zmodload zsh/datetime
 nudges=${${NUDGES_BIN:+${NUDGES_BIN:A}/nudges}:-${commands[nudges]}}
 tmp=${$(mktemp -d):A}
 trap 'chmod -R u+w "$tmp"; rm -rf "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM  # zsh and dash skip the EXIT trap when a signal ends the script
 cd "$tmp"
 export HOME=$tmp/home LC_ALL=C
 unset XDG_CONFIG_HOME XDG_DATA_HOME

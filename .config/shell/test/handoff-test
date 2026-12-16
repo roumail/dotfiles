@@ -11,6 +11,7 @@ for tool in pandoc xelatex pdftotext pdfdetach; do
 done
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM  # zsh and dash skip the EXIT trap when a signal ends the script
 cd "$tmp"
 export HANDOFF_DIR=$tmp/store
 today=$(date +%F)
