@@ -43,8 +43,31 @@ nnoremap P [P
 " Copy path:line of the cursor; capitals copy the absolute path
 nnoremap <leader>gl :let @+ = expand('%') . ':' . line('.')<CR>:echo "Path:line copied!"<CR>
 nnoremap <leader>gL :let @+ = expand('%:p') . ':' . line('.')<CR>:echo "Absolute path:line copied!"<CR>
-" Glue the clipboard's lines, as a terminal's scrollback broke them, into one
-nnoremap <leader>gj <Cmd>let @+ = substitute(@+, '\n', '', 'g')<CR>
+" Glue lines a terminal broke, as Claude's output wraps a command, into one:
+" each line's indent dropped, joined by a space. Normal mode: the clipboard;
+" visual mode: the selection, copied to the clipboard
+function! s:glue(lines) abort
+  return join(filter(map(a:lines, 'trim(v:val)'), 'v:val !=# ""'), ' ')
+endfunction
+nnoremap <leader>gj <Cmd>let @+ = <SID>glue(split(@+, '\n'))<CR>
+xnoremap <leader>gj <Cmd>let @+ = <SID>glue(getregion(getpos('v'), getpos('.'),
+      \ #{type: mode()}))<Bar>execute "normal! \<lt>Esc>"<Bar>echo 'Glued line copied'<CR>
+" yoj, beside unimpaired's yo* toggles: glue mode, in which every yank in a
+" terminal (Claude, pdb, a shell) is glued the same way; GLUE in the statusline
+function! s:glue_yank(event) abort
+  let text = s:glue(copy(a:event.regcontents))
+  let regs = a:event.regname =~# '^[+*]\=$' ? ['"', '+', '*'] : [a:event.regname]
+  for reg in regs
+    call setreg(reg, text, 'v')
+  endfor
+endfunction
+augroup glue_yank
+  autocmd!
+  autocmd TextYankPost * if get(g:, 'glue_mode') && &buftype ==# 'terminal'
+        \ && v:event.operator ==# 'y' | call s:glue_yank(v:event) | endif
+augroup END
+nnoremap yoj <Cmd>let g:glue_mode = !get(g:, 'glue_mode')<Bar>redrawstatus!<Bar>
+      \echo g:glue_mode ? 'Glue on' : 'Glue off'<CR>
 nnoremap <leader>rl :source $MYVIMRC<CR>
 
 " Move the window border right/left/down/up, from whichever window, on the
@@ -343,9 +366,6 @@ tnoremap <expr> <Esc><Esc> <SID>esc_esc()
 " Terminal-Normal mode shows: the wheel goes there (copilot scrolls itself)
 tnoremap <expr> <ScrollWheelUp> bufname() =~# '^!''\=\%(\S*/\)\=claude\>'
       \ ? "\<C-w>N3\<C-y>" : "\<ScrollWheelUp>"
-tnoremap <C-w>n <C-w>N
-" In Terminal-Normal it goes back to the job, so it toggles instead of :new
-nnoremap <expr> <C-w>n &buftype ==# 'terminal' ? 'i' : '<C-w>n'
 " tnoremap <S-Tab> <C-w>:tabprevious<CR>
 tnoremap <Esc>h <C-w>h
 tnoremap <Esc>j <C-w>j
