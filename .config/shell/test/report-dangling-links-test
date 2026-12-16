@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Tests report_dangling_links (lib/bootstrap.sh) in a throwaway directory.
+set -e
+source "$(cd "$(dirname "$0")/.." && pwd)/lib/bootstrap.sh"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+check() {
+  [ "$1" = "$2" ] && return
+  printf 'FAILED: expected:\n%s\ngot:\n%s\n' "$2" "$1"
+  exit 1
+}
+
+mkdir -p "$tmp/dst/sub" "$tmp/dst/plugged/x" "$tmp/src"
+touch "$tmp/src/kept"
+ln -s "$tmp/src/kept" "$tmp/dst/kept"
+check "$(report_dangling_links "$tmp/dst" "$tmp/missing")" "  ✓ No broken links"
+
+ln -s "$tmp/gone" "$tmp/dst/sub/broken"
+ln -s "$tmp/gone" "$tmp/dst/plugged/x/broken"
+ln -s "$tmp/gone" "$tmp/file-link"
+check "$(report_dangling_links "$tmp/dst" "$tmp/file-link")" "  ⚠ Broken links, left for you to remove:
+    $tmp/dst/sub/broken -> $tmp/gone
+    $tmp/file-link -> $tmp/gone"
+[ -L "$tmp/dst/sub/broken" ] || { echo "FAILED: the link was removed"; exit 1; }
+
+echo "ok"
