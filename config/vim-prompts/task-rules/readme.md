@@ -1,7 +1,7 @@
 ## READMEs
 
 A README says what a user can do and rely on. It follows the same limits as
-the `comments` rule:
+the `code-comments` rule:
 
 - **Describe behaviour, not the implementation.** Say what callers can count
   on, not the steps that produce it.
