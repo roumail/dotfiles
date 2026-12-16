@@ -52,6 +52,22 @@ endfunction
 nnoremap <leader>gj <Cmd>let @+ = <SID>glue(split(@+, '\n'))<CR>
 xnoremap <leader>gj <Cmd>let @+ = <SID>glue(getregion(getpos('v'), getpos('.'),
       \ #{type: mode()}))<Bar>execute "normal! \<lt>Esc>"<Bar>echo 'Glued line copied'<CR>
+" yoj, beside unimpaired's yo* toggles: glue mode, in which every yank in a
+" terminal (Claude, pdb, a shell) is glued the same way; GLUE in the statusline
+function! s:glue_yank(event) abort
+  let text = s:glue(copy(a:event.regcontents))
+  let regs = a:event.regname =~# '^[+*]\=$' ? ['"', '+', '*'] : [a:event.regname]
+  for reg in regs
+    call setreg(reg, text, 'v')
+  endfor
+endfunction
+augroup glue_yank
+  autocmd!
+  autocmd TextYankPost * if get(g:, 'glue_mode') && &buftype ==# 'terminal'
+        \ && v:event.operator ==# 'y' | call s:glue_yank(v:event) | endif
+augroup END
+nnoremap yoj <Cmd>let g:glue_mode = !get(g:, 'glue_mode')<Bar>redrawstatus!<Bar>
+      \echo g:glue_mode ? 'Glue on' : 'Glue off'<CR>
 nnoremap <leader>rl :source $MYVIMRC<CR>
 
 " Move the window border right/left/down/up, from whichever window, on the

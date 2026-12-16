@@ -15,4 +15,9 @@ let g:airline#extensions#default#layout = [
     \ [ 'a', 'b', 'c' ],
     \ [ 'x', 'z' ]
     \ ]
-let g:airline_section_z = '%p%%%#__accent_bold#%{g:airline_symbols.linenr}%2l%#__restore__#%#__accent_bold#/%L%{g:airline_symbols.maxlinenr}%#__restore__#%#__accent_bold'
+" GLUE while yoj's glue mode is on (after/plugin/keymaps.vim); terminal
+" windows take their own section z, here airline's default with GLUE added
+let g:airline_section_z_term = '%{get(g:, "glue_mode") ? "GLUE " : ""}'
+      \ . '%#__accent_bold#%{g:airline_symbols.linenr}%2l%#__restore__#'
+      \ . '%#__accent_bold#/%L%{g:airline_symbols.maxlinenr}%#__restore__#'
+let g:airline_section_z = '%{get(g:, "glue_mode") ? "GLUE " : ""}%p%%%#__accent_bold#%{g:airline_symbols.linenr}%2l%#__restore__#%#__accent_bold#/%L%{g:airline_symbols.maxlinenr}%#__restore__#%#__accent_bold'
