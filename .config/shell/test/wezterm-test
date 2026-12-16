@@ -1,0 +1,52 @@
+#!/bin/zsh
+# Tests the WezTerm config (.wezterm.lua and config/wezterm) by starting a
+# real wezterm-gui on it, in a throwaway home, and failing on any line it
+# logs at ERROR. A window opens for a few seconds.
+#
+# Loading a config only runs its top level. Errors in event handlers, such
+# as tabline's update-status, show only once a window draws, and then only
+# in the log: the mark component, given to tabline as a function wrapped in
+# a table (lualine's form), failed on every redraw, and nothing on screen
+# said so.
+set -e
+repo=${0:A:h:h:h:h}
+gui=${commands[wezterm-gui]:-/Applications/WezTerm.app/Contents/MacOS/wezterm-gui}
+real_home=$HOME
+tmp=${$(mktemp -d):A}
+trap 'rm -rf "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM  # zsh and dash skip the EXIT trap when a signal ends the script
+export HOME=$tmp/home XDG_STATE_HOME=$tmp/state WEZTERM_LOG=error
+unset XDG_CONFIG_HOME XDG_DATA_HOME
+
+# The config's modules from this checkout; the plugins already cloned, so
+# the test needs no network
+mkdir -p $HOME/.config/wezterm
+ln -s $repo/config/wezterm/*.lua $HOME/.config/wezterm/
+for d in 'Library/Application Support/wezterm' .local/share/wezterm; do
+  if [[ -d "$real_home/$d/plugins" ]]; then
+    mkdir -p "$HOME/$d"
+    ln -s "$real_home/$d/plugins" "$HOME/$d/plugins"
+  fi
+done
+
+"$gui" --config-file $repo/.config/shell/dots/.wezterm.lua \
+  start --always-new-process -- sleep 30 >$tmp/out 2>&1 &
+pid=$!
+sleep 4  # update-status fires every second
+if ! kill $pid 2>/dev/null; then
+  print -r -- "FAILED: wezterm-gui exited:"
+  cat $tmp/out
+  exit 1
+fi
+wait $pid 2>/dev/null || true
+
+if grep -q ERROR $tmp/out; then
+  print -r -- "FAILED: wezterm-gui logged errors:"
+  cat $tmp/out
+  exit 1
+fi
+
+# It took the first mark, in the throwaway state
+[[ -f $tmp/state/wezterm/marks/1 ]] || { print -r -- "FAILED: no mark claimed"; exit 1 }
+
+echo "ok"
