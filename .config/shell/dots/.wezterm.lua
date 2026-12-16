@@ -20,6 +20,9 @@ config.visual_bell = {
 local wez_tmux = wezterm.plugin.require("https://github.com/sei40kr/wez-tmux")
 -- local wez_tmux = require("plugins.wez-tmux.plugin")
 local helpers = require("helpers")
+-- This process's glyph and colour (marks.lua), nil if it has none
+local marks = require("marks")
+local mark = marks.current()
 local tabline = wezterm.plugin.require("https://github.com/michaelbrusegard/tabline.wez")
 local wez_sb_alert= wezterm.plugin.require("https://github.com/roumail/wez-status-bar-alert")
 local wez_ws_alt = wezterm.plugin.require("https://github.com/roumail/wez-project-spaces")
@@ -46,6 +49,10 @@ wezterm.on("window-config-reloaded", function(window, pane)
 end)
 
 local status_sections = {
+  tabline_a = {
+    { function() return mark and mark.glyph or '' end, cond = function() return mark ~= nil end },
+    'mode',
+  },
   tab_active = {
     'index',
     helpers.processed_name ,
@@ -62,11 +69,12 @@ local status_sections = {
 -- The default theme gives the active tab the same colors as the
 -- workspace segment (blue on surface0), so they blend together.
 -- Use Catppuccin Mocha peach on surface1 for the active tab instead.
+-- The mode and workspace segments take this process's mark colour.
+local theme_overrides = marks.theme(mark)
+theme_overrides.tab = { active = { fg = "#fab387", bg = "#45475a" } }
 tabline.setup({
   options = {
-    theme_overrides = {
-      tab = { active = { fg = "#fab387", bg = "#45475a" } },
-    },
+    theme_overrides = theme_overrides,
   },
   sections = status_sections,
 })
@@ -127,7 +135,8 @@ wezterm.on('format-window-title', function(tab, pane, tabs)
   local workspaces = wezterm.mux.get_workspace_names()
   local num_workspaces = workspaces and #workspaces or 1
    return string.format(
-    "%s%s [ws %d | tabs %d]",
+    "%s%s%s [ws %d | tabs %d]",
+    mark and (mark.glyph .. " ") or "",
     zoomed,
     workspace,
     num_workspaces,
@@ -327,6 +336,8 @@ local my_keys = {
   { key = "y", mods = "LEADER", action = wezterm.action.EmitEvent 'copy-cmd' },
   { key = "Y", mods = "LEADER|SHIFT", action = wezterm.action.EmitEvent 'copy-cwd'},
   { key = "m", mods = "LEADER", action = wezterm.action.EmitEvent 'toggle-tab-colors' },
+  -- This process's mark: the next free one (marks.lua)
+  { key = "M", mods = "LEADER|SHIFT", action = wezterm.action_callback(function() marks.next() end) },
 
   -- navigation
   { key = "h", mods = "LEADER", action = wezterm.action.ActivatePaneDirection "Left" },
