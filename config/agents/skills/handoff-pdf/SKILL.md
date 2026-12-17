@@ -1,6 +1,6 @@
 ---
 name: handoff-pdf
-description: Build the PDF of a handoff that already exists, with the handoff command (pandoc and xelatex), and fix the errors the build reports. Use when the user asks for a handoff's PDF, to render, build or export a handoff, or to send one. Not for writing or updating the handoff itself: that is the handoff skill.
+description: Build the PDF of a handoff that already exists, with the handoff command (pandoc and xelatex), and fix the errors the build reports. Use when the user asks for a handoff's PDF, to render, build or export a handoff, or to send one. Not for writing or updating the handoff itself; that is the handoff skill.
 ---
 
 # Build a handoff's PDF
