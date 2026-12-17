@@ -1,0 +1,35 @@
+#!/bin/zsh
+# Tests every skill's frontmatter in config/agents/skills: it parses as YAML,
+# has only name and description (what Claude Code and Copilot CLI both read),
+# name is the skill's directory, and description is at most 1024 characters.
+# A frontmatter that doesn't parse makes the CLIs skip the skill with only a
+# warning. Needs ruby (its YAML parser, Psych).
+set -e
+skills=${0:A:h:h:h:h}/config/agents/skills
+command -v ruby >/dev/null || { print -r -- "missing ruby"; exit 1; }
+
+ruby -ryaml - $skills/*/SKILL.md <<'RUBY'
+failed = ARGV.flat_map do |file|
+  skill = File.basename(File.dirname(file))
+  text = File.read(file)
+  front = text[/\A---\n(.*?)^---$/m, 1] or next ["#{skill}: no frontmatter between --- lines"]
+  begin
+    meta = YAML.safe_load(front)
+  rescue Psych::SyntaxError => e
+    next ["#{skill}: frontmatter isn't YAML: #{e.problem} at SKILL.md line #{e.line + 1}, column #{e.column}"]
+  end
+  next ["#{skill}: frontmatter isn't a mapping"] unless meta.is_a?(Hash)
+  errors = []
+  errors << "#{skill}: keys #{meta.keys.inspect}, expected [\"name\", \"description\"]" unless meta.keys.sort == %w[description name]
+  errors << "#{skill}: name #{meta['name'].inspect}, expected #{skill.inspect}" unless meta['name'] == skill
+  description = meta['description']
+  if !description.is_a?(String) || description.empty?
+    errors << "#{skill}: description isn't a non-empty string"
+  elsif description.length > 1024
+    errors << "#{skill}: description is #{description.length} characters, the most is 1024"
+  end
+  errors
+end
+abort(failed.map { |f| "FAILED: #{f}" }.join("\n")) unless failed.empty?
+puts "skills-test: all #{ARGV.size} passed"
+RUBY
