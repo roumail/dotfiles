@@ -19,13 +19,20 @@ writing anything, and follow it over anything you remember about it. A
    and its title (`handoff list -a`: every repository's; `handoff list all`
    adds the archived ones, marked `A`). An entry `<repo>/<folder>` is
    the folder `${HANDOFF_DIR:-~/.local/share/handoffs}/<repo>/<folder>`.
-2. To refresh a handoff that has a `.scope` (written by `handoff scope`):
-   each dated block there is an instruction, its note saying what to check
-   and its paths, relative to the repository, where. Read those paths, and
-   rewrite the handoff to match the code as it is now, in FORMAT.md's format
-   (an imported handoff may predate it). Record in `history.md` which
-   `.scope` blocks you applied and what changed; a later refresh applies only
-   the blocks after them. Then continue at step 5.
+2. To refresh a handoff, after `handoff import` or `handoff scope`: do it
+   yourself, as below. `handoff refresh` is the user's way to start an agent
+   for this; don't run it from a session.
+   Rewrite the handoff to match the code as it is now, in FORMAT.md's format
+   (an imported handoff may predate it, and have no `history.md`: add it).
+   If it has a `.scope`, each dated block there is an instruction, its note
+   saying what to check and its paths, relative to the repository, where:
+   read those paths. Without one, check everything the handoff says about
+   the code; outside a repository there is no code to check, only the format.
+   Always add a log entry to `history.md`, even when nothing else had to
+   change: that it was refreshed, which `.scope` blocks you applied and what
+   changed. `handoff refresh` takes a run without an entry as failed, and a
+   later refresh applies only the blocks after those. Then set `format=` as
+   below, and continue at step 5.
    To update a handoff that exists, first check that something was decided
    since its latest log entry in `history.md` (FORMAT.md's "Updating a
    handoff" says what counts). If nothing was, tell the user it is current

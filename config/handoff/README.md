@@ -8,7 +8,7 @@ goes in one; every PDF carries it.
   new handoff. install.sh links this folder to `~/.config/handoff`
   (`$HANDOFF_TEMPLATE_DIR` points `handoff` elsewhere).
 - `handoff` (from roumail/worktools, which `install.sh` installs): `init`, `import`, `list`, `edit`,
-  `scope`, `archive`, `unarchive`, `build`. On its own, `handoff` goes to the
+  `scope`, `refresh`, `archive`, `unarchive`, `build`. On its own, `handoff` goes to the
   store (a shell function, `.config/shell/common/functions.sh`). `handoff help` says more; zsh completes the commands with their
   help, and handoff names with their titles
   (`.config/shell/zsh/functions/_handoff`).
@@ -65,14 +65,24 @@ between active, archived and all, and ALT-S archives or unarchives.
 ## Refreshing a handoff against the code
 
 A handoff written elsewhere, or a while ago, can be made specific to a
-repository as it is now:
+repository as it is now: `import` it, or `scope` it, or both, then `refresh` it:
 
 ```sh
 handoff import ~/notes/handoff_retry.md ~/notes/patches/   # loose files or folders: this repository's, dated today
 handoff import misc/2026-12-05-auth other/2026-11-30-cache  # other projects' handoffs, copied
 handoff scope                                              # pick the handoff, then the paths, then a note
 fd -e py retry | handoff scope -t retry -p 'Is the retry still there?'
+handoff refresh retry                                      # the agent rewrites it to match the code
 ```
+
+`import` and `scope` leave the handoff's text as it was, and print the
+`handoff refresh` to run next. `refresh` runs an agent, `claude` or else
+`copilot`, with the `handoff` skill, at the repository's top, and waits for it,
+which can take minutes. Nobody is asked anything during the run: the agent
+approves its own tool calls, `claude` in auto mode, `copilot` with every tool
+and path allowed. It fails when the agent does, or when the agent adds no entry
+to `history.md`; run it again. It takes this project's handoffs only. Asking
+the agent in a session to refresh the handoff does the same.
 
 `import` copies each file to `<repo>/<today>-<topic>/README.md` (a folder
 whole, its one `.md` as the README), the topic from the name without its date
@@ -87,8 +97,7 @@ and the paths relative to the repository. `.scope` stays out of the PDF. With
 no `-t` it picks the handoff (ALT-P: every project's), and with no paths it
 picks them, then asks for the note. Picking another project's handoff copies it
 into this one as `<today>-<topic>`, as `import` does; the original stays as it is, so one source
-can serve several repositories. Archiving it is yours to decide. Then ask the
-agent to refresh it: the `handoff` skill reads `.scope`.
+can serve several repositories. Archiving it is yours to decide.
 
 A name with a `/` is a path: `handoff init ./notes/x` makes the folder there,
 outside the store, as before.

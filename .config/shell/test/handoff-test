@@ -218,9 +218,9 @@ print '# Cache' >old/active-cache-handover.md
 print '# Fix' >old/patches-dir/HANDOFF.md
 print 'diff' >old/patches-dir/0001-fix.patch
 out=$(cd repo && "$handoff" import ../old/handoff_retry_logic.md ../old/active-cache-handover.md ../old/patches-dir 2>&1) && st=0 || st=$?
-check $st 0 "$out" "handoff: imported $tmp/old/handoff_retry_logic.md as thing/$today-retry-logic
-handoff: imported $tmp/old/active-cache-handover.md as thing/$today-active-cache
-handoff: imported $tmp/old/patches-dir as thing/$today-patches-dir"
+check $st 0 "$out" "handoff: imported $tmp/old/handoff_retry_logic.md as thing/$today-retry-logic; next: handoff refresh thing/$today-retry-logic
+handoff: imported $tmp/old/active-cache-handover.md as thing/$today-active-cache; next: handoff refresh thing/$today-active-cache
+handoff: imported $tmp/old/patches-dir as thing/$today-patches-dir; next: handoff refresh thing/$today-patches-dir"
 check 0 0 "$(<store/thing/$today-retry-logic/README.md)" '# Handoff: retry'
 check 0 0 "$(LC_ALL=C ls -A store/thing/$today-patches-dir)" $'.handoff\n0001-fix.patch\nREADME.md'
 check 0 0 "$(grep -E '^(from|format)=' store/thing/$today-retry-logic/.handoff)" "from=$tmp/old/handoff_retry_logic.md"
@@ -240,7 +240,7 @@ print x >repo/app/celery.py
 print y >repo/app/tasks/a.py
 out=$(cd repo/app && print -l celery.py tasks | "$handoff" scope -t retry-logic -p 'Does the retry still exist?' 2>$tmp/err) && st=0 || st=$?
 check $st 0 "$out" "$tmp/store/thing/$today-retry-logic"
-check 0 0 "$(<$tmp/err)" "handoff: scoped thing/$today-retry-logic: 2 paths and a note; ask the agent to refresh it"
+check 0 0 "$(<$tmp/err)" "handoff: scoped thing/$today-retry-logic: 2 paths and a note; next: handoff refresh thing/$today-retry-logic"
 check 0 0 "$(<store/thing/$today-retry-logic/.scope)" "## $today
 Does the retry still exist?
 
@@ -248,7 +248,7 @@ Does the retry still exist?
 - app/tasks/"
 # Another run adds a block
 out=$(cd repo && "$handoff" scope -t retry-logic app/celery.py 2>&1 >/dev/null) && st=0 || st=$?
-check $st 0 "$out" "handoff: scoped thing/$today-retry-logic: 1 path; ask the agent to refresh it"
+check $st 0 "$out" "handoff: scoped thing/$today-retry-logic: 1 path; next: handoff refresh thing/$today-retry-logic"
 check 0 0 "$(<store/thing/$today-retry-logic/.scope)" "## $today
 Does the retry still exist?
 
@@ -278,13 +278,13 @@ check $st 1 "$out" "handoff: nothing to record: give paths or a note (-p)"
 out=$(cd repo && "$handoff" scope app/celery.py </dev/null 2>&1) && st=0 || st=$?
 check $st 1 "$out" "handoff: no handoff given (-t), and no terminal to pick one"
 # The .scope stays out of the PDF
-check 0 0 "$(cd repo && "$handoff" scope -t retry-logic -p 'A note alone' </dev/null 2>&1 >/dev/null)" "handoff: scoped thing/$today-retry-logic: a note; ask the agent to refresh it"
+check 0 0 "$(cd repo && "$handoff" scope -t retry-logic -p 'A note alone' </dev/null 2>&1 >/dev/null)" "handoff: scoped thing/$today-retry-logic: a note; next: handoff refresh thing/$today-retry-logic"
 
 # A handoff from another project is copied into this one; the source stays as it is
 out=$(cd repo && "$handoff" scope -t misc/$today-loose app/celery.py 2>$tmp/err) && st=0 || st=$?
 check $st 0 "$out" "$tmp/store/thing/$today-loose"
 check 0 0 "$(<$tmp/err)" "handoff: copied misc/$today-loose to thing/$today-loose
-handoff: scoped thing/$today-loose: 1 path; ask the agent to refresh it"
+handoff: scoped thing/$today-loose: 1 path; next: handoff refresh thing/$today-loose"
 check 0 0 "$(grep -E '^(project|format|from|archived)=' store/thing/$today-loose/.handoff)" "project=thing
 format=$format
 from=misc/$today-loose"
@@ -295,7 +295,7 @@ check $st 1 "$out" "handoff: thing/$today-loose already exists; scope it by name
 git init -q second
 out=$(cd second && "$handoff" scope -t misc/$today-loose -p 'Here too?' 2>&1) && st=0 || st=$?
 check $st 0 "$out" "handoff: copied misc/$today-loose to second/$today-loose
-handoff: scoped second/$today-loose: a note; ask the agent to refresh it
+handoff: scoped second/$today-loose: a note; next: handoff refresh second/$today-loose
 $tmp/store/second/$today-loose"
 
 # import copies other projects' handoffs as scope does, several at once and with
@@ -303,9 +303,9 @@ $tmp/store/second/$today-loose"
 git init -q third
 touch store/second/$today-loose/$today-loose.pdf
 out=$(cd third && "$handoff" import second/$today-loose repo/2026-01-02-old ../old/new.md 2>&1) && st=0 || st=$?
-check $st 0 "$out" "handoff: imported second/$today-loose as third/$today-loose
-handoff: imported repo/2026-01-02-old as third/$today-old
-handoff: imported $tmp/old/new.md as third/$today-new"
+check $st 0 "$out" "handoff: imported second/$today-loose as third/$today-loose; next: handoff refresh third/$today-loose
+handoff: imported repo/2026-01-02-old as third/$today-old; next: handoff refresh third/$today-old
+handoff: imported $tmp/old/new.md as third/$today-new; next: handoff refresh third/$today-new"
 check 0 0 "$(LC_ALL=C ls -A store/third/$today-loose)" $'.handoff\nREADME.md\nhistory.md'
 check 0 0 "$(grep -E '^(project|format|from)=' store/third/$today-loose/.handoff)" "project=third
 format=$format
@@ -315,6 +315,69 @@ out=$(cd third && "$handoff" import third/$today-old $tmp/store/third/$today-new
 check $st 1 "$out" "handoff: nothing imported:
   third/$today-old: already this project's
   third/$today-new: already this project's"
+
+# refresh has the agent rewrite a handoff; import and scope only say to run it.
+# A stand-in for claude and copilot logs where it ran and its arguments, and
+# adds to the history of the handoff named by --add-dir; $AGENT_DOES makes it
+# fail, or do nothing
+mkdir agentbin copilotbin gitonly
+cat >agentbin/claude <<'EOS'
+#!/bin/sh
+{ echo "--- ${0##*/} in $PWD"; printf '%s\n' "$@"; } >>"$AGENT_LOG"
+[ "$AGENT_DOES" != fail ] || { echo 'usage limit reached' >&2; exit 3; }
+[ "$AGENT_DOES" != nothing ] || exit 0
+while [ "$1" != --add-dir ]; do shift; done
+echo '### refreshed' >>"$2/history.md"
+EOS
+chmod +x agentbin/claude
+cp agentbin/claude copilotbin/copilot
+ln -s ${commands[git]} gitonly/git
+export AGENT_LOG=$tmp/agent.log
+path=($tmp/agentbin $path)
+new=third/$today-new
+refreshing="handoff: refreshing $new with claude (this can take minutes)"
+# It runs at the repository's top, may edit the handoff's folder, and is told
+# to use the skill on it
+mkdir third/sub
+out=$(cd third/sub && "$handoff" refresh new 2>&1) && st=0 || st=$?
+check $st 0 "$out" "$refreshing
+handoff: refreshed $new"
+check 0 0 "$(head -6 agent.log)" "--- claude in ${tmp:A}/third
+--permission-mode
+auto
+--add-dir
+$tmp/store/$new
+-p"
+check 0 0 "$(grep -c "^Use the handoff skill to refresh the handoff in $tmp/store/$new " agent.log)" 1
+check 0 0 "$(<store/$new/history.md)" '### refreshed'
+# An agent that fails, or records nothing, is a refresh that failed
+out=$(cd third && AGENT_DOES=fail "$handoff" refresh new 2>&1) && st=0 || st=$?
+check $st 1 "$out" "$refreshing
+usage limit reached
+handoff: $new not refreshed: claude: exit status 3"
+out=$(cd third && AGENT_DOES=nothing "$handoff" refresh new 2>&1) && st=0 || st=$?
+check $st 1 "$out" "$refreshing
+handoff: $new not refreshed: claude recorded nothing in history.md"
+# Another project's would be checked against the wrong code
+out=$(cd third && "$handoff" refresh second/$today-loose 2>&1) && st=0 || st=$?
+check $st 1 "$out" "handoff: second/$today-loose is not this project's; handoff import or scope copies it here"
+out=$(cd third && "$handoff" refresh nope 2>&1) && st=0 || st=$?
+check $st 1 "$out" "handoff: no handoff nope in third (handoff list -a shows every project's)"
+out=$(cd third && "$handoff" refresh new old 2>&1) && st=0 || st=$?
+check $st 1 "$out" 'handoff: usage: handoff refresh [name]'
+# Without claude, copilot; without either, it says so
+: >agent.log
+out=$(cd third && PATH=$tmp/copilotbin:$tmp/gitonly:/bin "$handoff" refresh new 2>&1) && st=0 || st=$?
+check $st 0 "$out" "handoff: refreshing $new with copilot (this can take minutes)
+handoff: refreshed $new"
+check 0 0 "$(head -6 agent.log)" "--- copilot in ${tmp:A}/third
+--allow-all-tools
+--allow-all-paths
+--add-dir
+$tmp/store/$new
+-p"
+out=$(cd third && PATH=$tmp/gitonly "$handoff" refresh new 2>&1) && st=0 || st=$?
+check $st 1 "$out" 'handoff: no agent to refresh the handoff: install claude or copilot'
 
 # Errors, each before anything changes
 out=$("$handoff" init 2>&1) && st=0 || st=$?
@@ -358,8 +421,8 @@ check $st 1 "$out" 'handoff: nothing imported:
   ../old/empty-dir: no README.md, nor a single other .md file to use
   ../old/notes.txt: not a .md file or a folder'
 out=$(cd repo && "$handoff" import ../old/kept ../old/HANDOFF.md 2>&1) && st=0 || st=$?
-check $st 0 "$out" "handoff: imported $tmp/old/kept as thing/$today-kept
-handoff: imported $tmp/old/HANDOFF.md as thing/$today-handoff"
+check $st 0 "$out" "handoff: imported $tmp/old/kept as thing/$today-kept; next: handoff refresh thing/$today-kept
+handoff: imported $tmp/old/HANDOFF.md as thing/$today-handoff; next: handoff refresh thing/$today-handoff"
 check 0 0 "$(LC_ALL=C ls -A store/thing/$today-kept)" $'.handoff\nREADME.md\nother.md'
 
 # scope: bad flags; -- before paths; the repository's top is ./
@@ -368,7 +431,7 @@ for args in -t -x; do
   check $st 1 "$out" 'handoff: usage: handoff scope [-t handoff] [-p note] [path...]'
 done
 out=$(cd repo && "$handoff" scope -t retry-logic -- . 2>&1 >/dev/null) && st=0 || st=$?
-check $st 0 "$out" "handoff: scoped thing/$today-retry-logic: 1 path; ask the agent to refresh it"
+check $st 0 "$out" "handoff: scoped thing/$today-retry-logic: 1 path; next: handoff refresh thing/$today-retry-logic"
 check 0 0 "$(tail -1 store/thing/$today-retry-logic/.scope)" '- ./'
 
 # build: without pandoc or xelatex; no README; no FORMAT.md; a file without a
@@ -488,7 +551,7 @@ check 0 0 "$(term "cd repo && $handoff list")" "$(cd repo && "$handoff" list | c
 : >fzf.log
 out=$(term "cd repo && FZF_PICK=retry-logic FZF_PICK_PATHS='^app/tasks/\$|celery' $handoff scope" 'Is the retry still there?')
 check 0 0 "$out" "Note for these paths (Enter skips): Is the retry still there?
-handoff: scoped thing/$today-retry-logic: 2 paths and a note; ask the agent to refresh it
+handoff: scoped thing/$today-retry-logic: 2 paths and a note; next: handoff refresh thing/$today-retry-logic
 $tmp/store/thing/$today-retry-logic"
 check 0 0 "$(tail -5 store/thing/$today-retry-logic/.scope)" "## $today
 Is the retry still there?
